@@ -1,0 +1,55 @@
+{
+  "target_pct": 27.0,
+  "human_band_pct": [
+    25,
+    30
+  ],
+  "kappa_before": 8000,
+  "compensation_before_pct": 43.9,
+  "kappa_retained": 25153.846153846156,
+  "compensation_pct": 26.91,
+  "dF1_mels": -33.6,
+  "sweep": [
+    {
+      "kappa": 8000,
+      "compensation_pct": 43.85,
+      "dF1_mels": -54.8
+    },
+    {
+      "kappa": 12000,
+      "compensation_pct": 37.99,
+      "dF1_mels": -47.5
+    },
+    {
+      "kappa": 16000,
+      "compensation_pct": 33.68,
+      "dF1_mels": -42.1
+    },
+    {
+      "kappa": 20000,
+      "compensation_pct": 30.32,
+      "dF1_mels": -37.9
+    },
+    {
+      "kappa": 24000,
+      "compensation_pct": 27.6,
+      "dF1_mels": -34.5
+    },
+    {
+      "kappa": 32000,
+      "compensation_pct": 23.44,
+      "dF1_mels": -29.3
+    }
+  ],
+  "refinement": [
+    {
+      "kappa": 25153.846153846156,
+      "compensation_pct": 26.91
+    },
+    {
+      "kappa": 25153.846153846156,
+      "compensation_pct": 26.91
+    }
+  ],
+  "duration_s": 40.1
+}

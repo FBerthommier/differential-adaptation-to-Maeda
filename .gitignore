@@ -1,0 +1,23 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# LaTeX build byproducts (the shipped PDF is committed)
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/*.synctex.gz
+
+# ── Generated outputs (NOT committed — regenerate with scripts/) ─────
+results_kappa8000/
+results_kappa25154/
+*.npy
+
+# Editor / OS noise
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

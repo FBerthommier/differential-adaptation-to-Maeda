@@ -1,0 +1,62 @@
+{
+  "A_unidirectional": {
+    "word": "bɛd",
+    "bias_mels": 125.0,
+    "dF1_hold_mels": -54.8,
+    "compensation_pct": 43.9,
+    "dF1_washout_mels": -56.5,
+    "article_equivalent": "≈ −50 mels produced, compensation ≈ 50% (fig. 4)"
+  },
+  "B_opposing": {
+    "words": [
+      "bɛd",
+      "gɛd",
+      "dɛd"
+    ],
+    "bias": {
+      "bɛd": 125.0,
+      "gɛd": -125.0,
+      "dɛd": 0.0
+    },
+    "dF1_hold_mels": {
+      "bɛd": -54.8,
+      "gɛd": 53.4,
+      "dɛd": 0.0
+    },
+    "differential_adaptation_mels": -108.2,
+    "article_equivalent": "≈ 100-mel gap between + and − shifted words (fig. 6)"
+  },
+  "C_identical_tokens": {
+    "condition": "3 tokens of the same word « bɛd », shared contextual channel",
+    "dF1_hold_mels": {
+      "bɛd#1": -0.7,
+      "bɛd#2": 0.7,
+      "bɛd#3": -0.1
+    },
+    "differential_adaptation_mels": -1.4,
+    "article_equivalent": "near-zero differential adaptation (fig. 7)"
+  },
+  "D_auditory_weight": {
+    "alphas": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "compensation_pct": [
+      -0.0,
+      33.6,
+      45.7,
+      52.5,
+      57.0
+    ],
+    "article_equivalent": "monotonic growth 0 → ≈90% of the auditory ratio (fig. 5)"
+  },
+  "meta": {
+    "protocol": "30/30/90/30",
+    "max_bias_mels": 125.0,
+    "effort_kappa": 8000.0,
+    "duration_s": 74.1
+  }
+}

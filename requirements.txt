@@ -1,0 +1,11 @@
+# Dependencies — differential-adaptation-to-Maeda
+# Reference environment (tested, near-bitwise results):
+#   Python 3.12.16 — numpy 2.1.3 — scipy 1.14.1 — matplotlib 3.9.2
+# The engine (VLAM: scipy interpolations) is version-sensitive; if a value
+# drifts, see the tolerance accepted by 04_reproducibility_verification
+# (±0.5 mel).
+
+numpy>=2.1,<3
+scipy>=1.14,<2
+matplotlib>=3.9,<4
+nltk>=3.8          # required by synthSYL (cmudict: nltk.download('cmudict'))

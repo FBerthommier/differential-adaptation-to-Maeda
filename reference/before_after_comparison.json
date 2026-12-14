@@ -1,0 +1,46 @@
+{
+  "experimental_targets": {
+    "A_pct": 29.1,
+    "B_mels": 62.17,
+    "B_sd": 6.77,
+    "C_mels": 0,
+    "D_hi_pct": 30.0
+  },
+  "before": {
+    "kappa": 8000,
+    "A_pct": 43.9,
+    "B_mels": 108.2,
+    "sigma_B": 6.7991137370753325,
+    "C_mels": 1.4,
+    "D_hi_pct": 57.0,
+    "score": 158.89803205599102
+  },
+  "after": {
+    "kappa": 25154,
+    "A_pct": 26.9,
+    "B_mels": 67.1,
+    "sigma_B": 0.7282127031019192,
+    "C_mels": 0.9,
+    "D_hi_pct": 37.8,
+    "score": 27.79000716912445
+  },
+  "updated_ranking": [
+    {
+      "model": "Recalibrated closed loop (κ* = 25 154)",
+      "score": 27.8
+    },
+    {
+      "model": "Original closed loop (κ = 8 000, article cal.)",
+      "score": 158.9
+    },
+    {
+      "model": "Simplified model (affine predictor)",
+      "score": 168.3
+    },
+    {
+      "model": "JASA 160 article (Optimality Predictor)",
+      "score": 192.7
+    }
+  ],
+  "verdict": "Recalibrated closed loop (κ* = 25 154)"
+}

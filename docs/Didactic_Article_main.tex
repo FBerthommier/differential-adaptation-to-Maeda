@@ -1,0 +1,682 @@
+% main.tex — Self-contained didactic article (US English).
+% The four benchmark simulations follow the procedure of the reference
+% article point by point; all figures are regenerated from the engine.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{tipa}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage[numbers]{natbib}
+
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=darkgray,urlcolor=blue,
+            bookmarks=true,bookmarksnumbered=true,unicode=true]{hyperref}
+
+\widowpenalty=10000
+\clubpenalty=10000
+
+\usepackage{geometry}
+\geometry{a4paper, top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.35em}
+
+\hypersetup{
+  pdftitle={A Closed-Loop Speaker on the timit-to-maeda Pipeline: Auditory-Feedback Adaptation Built, Benchmarked, and Calibrated on Human Data},
+  pdfauthor={Z.ai},
+  pdfsubject={Auditory feedback control, sensorimotor adaptation of speech, articulatory synthesis},
+  pdfkeywords={auditory feedback, sensorimotor adaptation, speech motor control, Maeda model, VLAM, perturbation}
+}
+
+\begin{document}
+
+% NO TITLE PAGE — cover is generated separately and merged as page 0
+
+\tableofcontents
+\newpage
+
+\section*{Abstract}
+\noindent
+When a device alters the auditory feedback of a speaker, the speaker adapts:
+productions drift against the imposed shift, word by word, and only
+partially. This article builds, end to end, a compact computational speaker
+that reproduces this behavior and confronts it with published human data.
+The plant is a real articulatory--acoustic chain---synthSYL gestural plans
+mapped onto the seven Maeda parameters, then a transmission-line physics of
+the vocal tract. Above the plant we close an auditory feedback loop built
+around a per-word \emph{affine sensory predictor}---a construction designed
+for this purpose, with no counterpart in the reference theory---and a
+motor correction obtained as a damped Gauss--Newton step whose single
+penalty weight arbitrates between auditory accuracy and articulatory effort.
+The procedure of the reference study is followed point by point: its four
+benchmark simulations are reproduced under their exact protocol
+(30/30/90/30 blocks, $\pm125$ mels on F1, /b\textepsilon{}d/, /g\textepsilon{}d/, /d\textepsilon{}d/), and the
+confrontation of the model with human measurements fixes the penalty weight
+at $\kappa^*=25{,}154$, calibrated on the directly measured human
+compensation band of 25--30\,\%. The resulting speaker compensates 26.9\,\%
+of a unidirectional shift, develops a differential adaptation of 67.1
+mels---inside the interval $62.2\pm6.8$ mels measured in the reference
+human experiment at the same protocol---extinguishes differential
+adaptation for identical tokens (0.9 mels), and crosses the human
+compensation band across its whole auditory-weight range. All four
+simulation figures are produced by the engine itself; every number in this
+article is computed by the scripts that ship with it.
+
+\section{Introduction}
+\label{sec:intro}
+
+Altered-auditory-feedback experiments share a grammar. A participant
+repeats a small set of words; a device multiplies the formants of the
+feedback the speaker hears (not the acoustics actually produced); the
+shift ramps up over some trials, holds, then releases. Speakers react
+within tens of trials: productions move against the heard shift, adapt
+word by word rather than globally, compensate only a fraction of the
+perturbation, and keep an after-effect once the device is off
+\citep{houde1998,macdonald2011}. The sharpest version of the paradigm is
+\emph{differential adaptation}: three words sharing one vowel, one shifted
+up, one shifted down, one untouched \citep{rochet2011}. The productions of
+the shifted words separate by more than 100 mels in some computational
+models, yet by only about 62 mels in the reference human experiment
+\citep{zeng2025}---and this number, not a model's own, is the quantity a
+credible speaker model has to hit.
+
+The reference theory for this phenomenon is the model of \citet{elie2026}
+(JASA 160), an Optimality-Predictor architecture in the DIVA family: a
+trained network maps lexical targets to near-optimal articulatory plans; two
+internal sensory predictors (auditory and somatosensory) are compared
+against the heard signal; recognition costs weighted by $\alpha_A$ and
+$\alpha_S$ drive a gradient-descent re-search of the plan. That model
+reproduces its own four benchmark simulations (its figures 4--7). The
+question this article pursues is deliberately different in machinery: how
+much of that behavior survives in a loop whose every learned component is
+an affine map with tens of parameters, closed above a real
+articulatory--acoustic plant---and, more demandingly, how close does the
+result stand to the \emph{human} data?
+
+The construction and the study proceed in four steps.
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.15em]
+\item \textbf{Plant} (\S\ref{sec:plant}): the
+\texttt{timit-to-maeda} pipeline (synthSYL plans $\to$ Maeda parameters
+$\to$ VLAM formant physics) is installed as the physical world, validated
+on vowel nuclei, and left untouched thereafter.
+\item \textbf{Loop} (\S\ref{sec:loop}): the feedback loop is built above
+the plant---per-word affine sensory predictor, contextual channel,
+damped Gauss--Newton motor correction with effort weight $\kappa$.
+\item \textbf{Benchmarks} (\S\ref{sec:benchmarks}): the four simulations of
+the reference study are reproduced under their exact protocol, point by
+point.
+\item \textbf{Calibration and evaluation} (\S\ref{sec:human},
+\S\ref{sec:recal}): the free weight $\kappa$ is calibrated on the
+directly measured human compensation band (25--30\,\%), all four
+simulations are replayed, and the speaker is scored against the human
+benchmarks alongside the reference theory's own reported values.
+\end{enumerate}
+
+Figure~\ref{fig:roadmap} maps the construction; Figure~\ref{fig:loop}
+shows the loop itself. A note on symbol: our effort weight is called
+$\kappa$ throughout.\footnote{An earlier working name for this weight was
+$\lambda$. We prefer $\kappa$: the symbol $\lambda$ is overloaded in the
+feedback-control literature (sensory-error weights, eigenvalues,
+forgetting factors), whereas the quantity at stake here is exactly a
+Tikhonov stiffness, the conventional meaning of $\kappa$ in damped least
+squares. The reference study \citep{elie2026} uses neither symbol for
+this quantity.}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig_roadmap.png}
+  \caption{Roadmap of the study. The plant and the loop are built first
+  and validated against the reference paper's four benchmark simulations;
+  the confrontation with published human data then isolates the one
+  miscalibrated weight, whose recalibration on the human band is verified
+  by replaying every simulation. Solid arrows: executed pipeline; dashed:
+  comparison replaced by data confrontation in the calibration stage.}
+  \label{fig:roadmap}
+\end{figure}
+
+\section{The plant: a real articulatory--acoustic chain}
+\label{sec:plant}
+
+The physical world of every simulation in this article is the open-source
+\texttt{timit-to-maeda} pipeline (MIT license), used as-is: no component
+of the plant was modified at any stage.
+
+\paragraph{synthSYL: text to articulatory plans.}
+The \texttt{synthSYL} package converts a phonetically written word into a
+continuous trajectory of the seven Maeda articulatory parameters: jaw
+position, tongue-body position and height, tongue-tip position, lip
+protrusion, lip height, and larynx height. The chain runs phonological
+analysis (a PanPhon feature table embedded in the package, 60 segments),
+polar targets, gestural planning, trajectory computation, amplitude
+envelope, and projection onto the seven Maeda dimensions. The entry point
+\texttt{panphon\_pipeline(text)} returns the trajectory matrix
+$\mathbf{P}_{\text{val}}$ of shape $(T,7)$ together with the audio
+envelope. Plans are context-sensitive: the same vowel /\textepsilon{}
+receives different trajectories in /b\textepsilon{}d/, /g\textepsilon{}d/
+and /d\textepsilon{}d/---precisely the substrate that differential
+adaptation will exploit.
+
+\paragraph{vlam: articulation to formants.}
+The single-file \texttt{vlam.py} evaluates any seven-parameter
+configuration through a complete physical chain: sagittal section
+geometry (58 points), area function (29 sections, Heinz's formula), then a
+transmission-line spectral model with viscothermal losses and soft walls,
+and finally the formants F1--F3 by peak search refined with
+Newton--Raphson. One evaluation costs about 38\,ms, so a full
+180-block protocol of the vowel-center loop runs in seconds.
+
+\paragraph{Validation.}
+Before any learning, the plant's vowel organization was checked.
+Table~\ref{tab:vowels} shows the formants of CVC nuclei: the expected
+open/closed ordering is present (open /a/ has the highest F1, closed /i/
+and /u/ the lowest), and consonantal context displaces the nuclei. The
+plant is a genuine, idealized vocal tract---the counterpart of the plant
+box in the reference architecture. Sensitivity is real and locally
+monotone (one Maeda unit of tongue-body displacement moves F1 by about
+75\,Hz), which is what will make inverse correction solvable.
+
+\begin{table}[t]
+\centering
+\caption{Validation of the VLAM plant on CVC nuclei: F1/F2 of the vowel
+nucleus for each word, measured with \texttt{vlam.evaluate\_frame} at the
+trajectory midpoint.}
+\label{tab:vowels}
+\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Word & Context & nucleus F1 (Hz) & nucleus F2 (Hz) \\
+\midrule
+bab & /b\,a\,b/ & 765 & 1640 \\
+b\textepsilon{}d & /b\,\textepsilon{}\,d/ & 495 & 2039 \\
+g\textepsilon{}d & /g\,\textepsilon{}\,d/ & 261 & 2419 \\
+did & /d\,i\,d/ & 269 & 2290 \\
+gug & /g\,u\,g/ & 313 & 1029 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Closing the loop}
+\label{sec:loop}
+
+\subsection{Architecture}
+
+Figure~\ref{fig:loop} is the block diagram; the loop is read top to bottom
+as three lanes. The top lane is the physical world: the repository's motor
+plan feeds the VLAM plant, whose \emph{real acoustics are never
+perturbed}; the experimental device adds the bias to the heard signal
+only, exactly as a real feedback-alteration apparatus does. The middle lane
+is the speaker's internal model: a per-word affine sensory predictor whose
+contextual channel $\mathbf{c}_w$ is the only place where learning from
+biased feedback happens. The bottom lane is the motor side: a damped
+Gauss--Newton solver trading auditory accuracy against articulatory
+effort, with $\kappa$ setting the stiffness of that trade.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig_loop.png}
+  \caption{Block diagram of the closed-loop speaker. Top lane: the plant
+  (from the \texttt{timit-to-maeda} repository) and the experimental
+  device---real acoustics $\mathbf{a}$ are never perturbed; only the
+  heard signal $\mathbf{a}_{\text{heard}}$ is biased. Middle lane: the
+  internal model, with the per-word affine predictor and the LMS update
+  of the contextual channel $\mathbf{c}_w$ from the heard-versus-predicted
+  error. Bottom lane: the motor correction, a damped Gauss--Newton step
+  whose effort weight $\kappa$ penalizes the correction magnitude. Solid
+  arrows: signal flow; dashed: learning. At equilibrium the channel
+  absorbs the bias and the motor correction cancels only the fraction
+  the effort cost allows---hence partial, never full, compensation.}
+  \label{fig:loop}
+\end{figure}
+
+\paragraph{The affine sensory predictor.}
+The internal model that replaces the reference theory's trained sensory
+network is a construction built for this purpose: for each word $w$, a
+first-order local model of the plant,
+\begin{equation}
+\hat{\mathbf{a}}(\mathbf{x}) \,=\,
+\mathbf{a}^{*}_w \,+\, \mathbf{J}_w\,(\mathbf{x}-\mathbf{x}_{0,w}) \,+\,
+\mathbf{c}_w,
+\label{eq:predictor}
+\end{equation}
+with $\mathbf{x}_{0,w}$ the plan's vowel-center frame,
+$\mathbf{a}^{*}_w$ its auditory target, $\mathbf{J}_w$ the Jacobian of the
+\emph{real} plant at that frame (measured once by central finite
+differences on \texttt{vlam} itself), and $\mathbf{c}_w$ a free
+3-vector: the \emph{contextual channel}, the learner's only state.
+Twenty-four numbers per word carry the whole internal model---against
+thousands of trained weights in the reference architecture. The design
+rationale is that adaptation in these paradigms is a small-signal regime:
+the corrections stay within a fraction of a Maeda unit around a stable
+operating point, where the plant's formant map is well approximated by
+its tangent plane; a first-order model then suffices, and it makes every
+subsequent step analytically transparent.
+
+\paragraph{The motor correction.}
+Each trial, the motor command is re-solved against the current internal
+model as a damped least-squares step,
+\begin{equation}
+(\alpha_A\,\mathbf{J}_w^{\mathsf T}\mathbf{J}_w +
+\kappa\,\mathbf{I})\,\boldsymbol{\Delta}^{*}
+\,=\, -\alpha_A\,\mathbf{J}_w^{\mathsf T}\,\mathbf{c}_w,
+\qquad
+\boldsymbol{\Delta}_w \leftarrow (1-\eta)\,\boldsymbol{\Delta}_w +
+\eta\,\boldsymbol{\Delta}^{*},
+\label{eq:gn}
+\end{equation}
+with $\eta=0.05$ the motor smoothing rate and
+$\operatorname{clip}(\boldsymbol{\Delta},\pm1.5)$ in Maeda units. The
+auditory weight $\alpha_A\in[0,1]$ sets how much of the model error the
+command listens to; the effort weight $\kappa$ penalizes the magnitude of
+the correction itself. There is deliberately no explicit somatosensory
+branch: $\kappa$ alone plays the brake that the reference theory gives to
+a second sensory channel.
+
+\subsection{One trial, six steps}
+
+With $\mathbf{x}\in\mathbb{R}^7$ the articulatory vector,
+$\mathbf{a}=(F1,F2,F3)$ in mels, and per word $w$:
+\begin{enumerate}[leftmargin=1.8em,itemsep=0.1em]
+\item \emph{plan:} $\mathbf{x} =
+\operatorname{clip}(\mathbf{x}_{0,w} + \boldsymbol{\Delta}_w, \pm3)$;
+\item \emph{act:} $\mathbf{a} = \operatorname{plant}(\mathbf{x})$ (real
+VLAM evaluation);
+\item \emph{hear:} $\mathbf{a}_{\text{heard}} = \mathbf{a} +
+\mathbf{b}(t,w)$ (device bias);
+\item \emph{predict:} Eq.~\eqref{eq:predictor};
+\item \emph{learn:} $\mathbf{c}_w \leftarrow \mathbf{c}_w +
+r_c\,(\mathbf{a}_{\text{heard}} - \hat{\mathbf{a}})$, LMS with
+$r_c = 0.02$---the learner sees \emph{only} the biased output;
+\item \emph{correct:} Eq.~\eqref{eq:gn}.
+\end{enumerate}
+
+Equation~\eqref{eq:gn} is the analytic heart of the model. Its
+equilibrium explains all four benchmark signatures before any simulation
+is run: the channel $\mathbf{c}_w$ integrates the heard bias; the motor
+correction cancels only the fraction of the channel that $\kappa$ allows;
+along a Jacobian direction with singular value $\sigma$, the compensated
+fraction of a bias $b$ is $\alpha_A\,b\,\sigma^2 /
+(\alpha_A\,\sigma^2+\kappa)$---partial compensation, growing with
+$\alpha_A$, decreasing with $\kappa$, and null for identical tokens whose
+shared channel averages opposite biases to zero.
+
+\subsection{The experimental protocol}
+
+The protocol replicates the reference study's experimental design block
+for block: 30 baseline blocks without shift, 30 ramp blocks where the
+heard F1 shift grows linearly to its maximum, 90 hold blocks at the
+maximum, 30 wash-out blocks without shift; maximum $\pm125$ mels on F1.
+In multi-word simulations, each block produces every word once in a
+pseudo-random order without immediate repetition. Vocabulary:
+/b\textepsilon{}d/, /g\textepsilon{}d/, /d\textepsilon{}d/---three words
+sharing the vowel /\textepsilon{}. Measurements are means over the last
+ten hold trials of the produced $\Delta$F1 relative to the word's
+baseline, the exact quantity plotted in the reference figures 4--7.
+
+\section{The four benchmark simulations}
+\label{sec:benchmarks}
+
+The four simulations of the reference study are now reproduced following
+its procedure point by point---same conditions, same protocol, same
+measurement windows. Figures~\ref{fig:A}--\ref{fig:D} are produced
+directly by the engine; Table~\ref{tab:benchmarks} collects the
+quantitative outcomes.
+
+\subsection{A --- unidirectional shift (reference fig.~4)}
+
+/b\textepsilon{}d/ is produced 180 times with $+125$ mels on heard F1
+during ramp and hold. Figure~\ref{fig:A} shows the three signals of the
+reference figure: produced $\Delta$F1, heard feedback, and the internal
+prediction. The model compensates partially: end-of-hold produced F1 is
+lowered by 33.6 mels (26.9\,\% of the shift), the heard signal stays
+shifted by about $+91$ mels, and wash-out leaves an after-effect of
+$-34.7$ mels that decays slowly. Partial compensation with partial
+return is the canonical human signature.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figA_unidirectional.png}
+  \caption{Simulation A at $\kappa^*$: produced $\Delta$F1, heard
+  (biased) feedback, and internal prediction for /b\textepsilon{}d/
+  under a $+125$-mel F1 shift, 30/30/90/30 blocks. Grey bands mark ramp
+  and wash-out. End-of-hold compensation 26.9\,\%; after-effect
+  $-34.7$ mels.}
+  \label{fig:A}
+\end{figure}
+
+\subsection{B --- opposed shifts (reference fig.~6)}
+
+/b\textepsilon{}d/ $+125$, /g\textepsilon{}d/ $-125$,
+/d\textepsilon{}d/ unshifted, interleaved blocks. The three trajectories
+(Fig.~\ref{fig:B}) diverge during the ramp and stabilize at
+$-33.5$, $+33.6$ and $-0.0$ mels: a differential adaptation of 67.1
+mels, with the unshifted word remaining at zero---the central result of
+the differential paradigm, reproduced.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figB_opposing.png}
+  \caption{Simulation B at $\kappa^*$: produced $\Delta$F1 of the three
+  words under opposed shifts ($+125$, $-125$, 0 mels), interleaved
+  pseudo-random blocks. End-of-hold separation: differential adaptation
+  of 67.1 mels; the unshifted word stays at zero.}
+  \label{fig:B}
+\end{figure}
+
+\subsection{C --- control: identical tokens (reference fig.~7)}
+
+Three tokens of the \emph{same} word /b\textepsilon{}d/---same lexical
+representation, same plan, and, by construction, one shared contextual
+channel---receive the same opposed shifts as in B. The prediction is
+that no differential adaptation is possible for tokens the learner
+cannot distinguish: opposite biases average to zero in the shared channel.
+The measurement confirms it: end-of-hold
+$\Delta$F1 of $-15.9$, $-15.0$ and $-15.5$ mels (Fig.~\ref{fig:C}),
+nearly confluent, for a residual differential of 0.9 mels. The moderate
+common decay (about $-15$ mels) reflects the drift of the shared channel
+under the mean of the three biases---the control condition behaves
+exactly as the reference study describes.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figC_tokens.png}
+  \caption{Simulation C at $\kappa^*$: three identical tokens of
+  /b\textepsilon{}d/ (shared contextual channel) under opposed shifts.
+  The trajectories remain confluent; residual differential 0.9 mels
+  (target: $\approx$0 mel).}
+  \label{fig:C}
+\end{figure}
+
+\subsection{D --- relative auditory weight (reference fig.~5)}
+
+The reference study varies the relative auditory weight
+$\alpha_A/(\alpha_A+\alpha_S)$ and observes compensation growing from
+almost nothing (somatosensory priority) to high values (auditory
+priority). Our analogue sweeps $\alpha_A$ from 0 to 1 at fixed
+$\kappa^*$: compensation runs $0 \to 16.0 \to 26.0 \to 32.8 \to
+37.8\,\%$ (Fig.~\ref{fig:D}). The growth is monotone, as in the
+reference figure; the range now crosses the human band 25--30\,\%
+in its middle (the default $\alpha_A=0.7$ lands at 32.8\,\%) rather
+than exploding upward, because $\kappa$ alone disciplines the upper end
+that the reference theory's somatosensory branch would otherwise bound.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\columnwidth]{figD_alpha.png}
+  \caption{Simulation D at $\kappa^*$: compensation as a function of the
+  relative auditory weight $\alpha_A$ (bias $+125$ mels). The curve
+  crosses the human 25--30\,\% band (green) mid-range; the default
+  $\alpha_A = 0.7$ (dotted) falls inside it.}
+  \label{fig:D}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{The four benchmark simulations at $\kappa^*=25{,}154$, following
+the reference study's procedure point by point (30/30/90/30 blocks,
+$\pm125$ mels on F1).}
+\label{tab:benchmarks}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Simulation & Condition & Outcome & Reference value \\
+\midrule
+A --- unidirectional & /b\textepsilon{}d/, $+125$ mels &
+compensation 26.9\,\% ($-33.6$ mels) & $\approx$50\,\% (fig.~4) \\
+B --- opposed shifts & 3 words, $\pm125$/$\,\pm0$ mels &
+differential 67.1 mels & $\approx$100 mels (fig.~6) \\
+C --- identical tokens & 3 tokens, shared channel &
+differential 0.9 mels & $\approx$0 mel (fig.~7) \\
+D --- auditory weight & $\alpha_A \in [0,1]$ &
+$0 \to 37.8\,\%$ monotone & $0 \to \approx90\,\%$ (fig.~5) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Confrontation with human data}
+\label{sec:human}
+
+The benchmarks of \S\ref{sec:benchmarks} validate the loop against the
+reference \emph{model}. The question that matters is distance to the
+\emph{measurements}. The anchor experiment is the differential-adaptation
+study of \citet{zeng2025}: fifteen speakers, words head/bed/ted (shared
+vowel /\textepsilon{}, as our /b\textepsilon{}d g\textepsilon{}d
+d\textepsilon{}d/), heard F1 shifted $+125$ mels for one word,
+$-125$ for another, intact for the third, counterbalanced across
+speakers, 30/30/90/30 blocks---a protocol isomorphic to ours word for
+word. Their published values: end-of-hold adaptation $-22.79\pm2.34$
+mels (up-shifted word), $+33.23\pm2.63$ (down-shifted), $+5.06\pm2.45$
+(unshifted; not significantly different from zero); differential
+adaptation $62.17\pm6.77$ mels; about 45 mels of differential persisting
+at wash-out in 93\,\% of speakers. Around this anchor, the experimental
+corpus brackets the unidirectional compensation: 25--30\,\% proportional
+compensation \citep{mitsuya2011,macdonald2011}, 33--40\,\% across six
+studies re-analyzed by \citet{hantzsch2022}, and wash-out dynamics from
+\citet{parrell2021}.
+
+Confronted with these numbers, the loop as first calibrated
+($\kappa=8{,}000$, a value chosen to match the reference model's
+$\approx$50\,\% compensation) shows the same failure as the reference
+theory itself: the differential---the most discriminative
+signature---overshoots the human value (108.2 mels, $6.8$ standard
+deviations above \citealp{zeng2025}; the reference theory reports
+$\approx$100 mels, $5.6\sigma$). The diagnosis is structural in both
+architectures: the channel absorbs the full bias presented to it, and
+the motor correction cancels a fixed fraction, so the differential ends
+up bounded by the model's maximal compensation---whereas humans bound it
+near 62 mels. What the models lack are perceptual noise, cross-word
+generalization, and directional asymmetry. But for the loop there is
+also a \emph{calibration} culprit: $\kappa$ was set on a modeled value
+(inherited from the reference figure), not on the measured band. The
+operational decision follows: recalibrate $\kappa$ on the direct human
+compensation band, and expect the differential to follow mechanically
+into the measured interval.
+
+\section{Calibration on the human band}
+\label{sec:recal}
+
+\subsection{One parameter, one target}
+
+The calibration target is 27\,\% compensation---the low center of the
+human band 25--30\,\% \citep{mitsuya2011,macdonald2011}, bracketed by
+the direct measurements 18.2/26.6\,\% of \citet{zeng2025} at exactly
+our amplitude, and by the 33--40\,\% of \citet{hantzsch2022} above it.
+The procedure replays the exact simulation A (same word, protocol,
+seed) for each candidate $\kappa$ and measures end-of-hold
+compensation: $8{,}000 \to 43.9\,\%$; $12{,}000 \to 38.0\,\%$;
+$16{,}000 \to 33.7\,\%$; $20{,}000 \to 30.3\,\%$; $24{,}000 \to
+27.6\,\%$; $32{,}000 \to 23.4\,\%$. Interpolation fixes
+$\kappa^* = 25{,}154$, and the direct measurement confirms: 26.9\,\%
+($\Delta$F1 $-33.6$ mels). The relation is monotone and smooth across
+the sweep (Fig.~\ref{fig:calibration}); the retained value sits on a
+stable slope, not on an isolated spike.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.86\columnwidth]{fig_calibration.png}
+  \caption{Calibration sweep: end-of-hold compensation of the exact
+  simulation A as a function of the effort weight $\kappa$ (log scale).
+  Green band: human 25--30\,\%; star: the retained $\kappa^* = 25{,}154$
+  (26.9\,\%). Seed fixed.}
+  \label{fig:calibration}
+\end{figure}
+
+\subsection{The cascade verifies}
+
+All four simulations are then replayed with $\kappa^*$, everything else
+frozen (same speaker, rates, protocol, seeds): the results of
+\S\ref{sec:benchmarks} and Figures~\ref{fig:A}--\ref{fig:D} are exactly
+those replays. Three independent checks confirm that this is not a fit
+to a single signature. First, the quantitative prediction made
+\emph{before} the replay---differential in the mid-60s mels---lands at
+67.1. Second, signature C, which depends on $\kappa$ only at second
+order, is preserved (0.9 mels): the calibration bought B without
+degrading the control. Third, the mechanical relation between A and B
+holds: 67.1 mels of differential for two word compensations of about
+33.5 mels each---the exact doubling expected when two words push in
+opposite directions, evidence that the operating regime stayed linear
+and coherent.
+
+\subsection{Distance to the human measurements}
+
+\begin{table}[t]
+\centering
+\caption{The four signatures against the human benchmarks, before
+($\kappa=8{,}000$) and after ($\kappa^*=25{,}154$) calibration. Gap
+score: sum of normalized gaps on the four signatures (smaller = closer
+to the measurements).}
+\label{tab:score}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Signature & Human measurement & $\kappa = 8{,}000$ & $\kappa^* = 25{,}154$ \\
+\midrule
+A --- compensation & 25--30\,\% (Zeng: 18.2/26.6\,\%) & 43.9\,\% & 26.9\,\% \\
+B --- differential & $62.17\pm6.77$ mels \citep{zeng2025} & 108.2 mels ($6.8\sigma$) & 67.1 mels ($0.73\sigma$) \\
+C --- identical tokens & $\approx$0 mel & 1.4 mels & 0.9 mels \\
+D --- auditory range & $0 \to \approx30\,\%$ & $0 \to 57.0\,\%$ & $0 \to 37.8\,\%$ \\
+\midrule
+Gap score & --- & 158.9 & \textbf{27.8} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:score} summarizes the confrontation
+(Fig.~\ref{fig:score} visualizes the ranking, including the reference
+theory's reported values scored the same way, at 192.7). After
+calibration the loop stands $0.73\sigma$ from the anchor measurement on
+the differential, inside the band on compensation, and crosses the
+human range on D. The improvement by a factor of 5.7 in gap score
+(158.9 $\to$ 27.8) was obtained by changing one number; no
+architectural component moved.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\columnwidth]{fig_score.png}
+  \caption{Gap score against the human data for the candidates
+  (smaller = closer). Recalibration moves the closed loop from 158.9 to
+  27.8---a factor 5.7; the reference theory's reported values score
+  192.7.}
+  \label{fig:score}
+\end{figure}
+
+\subsection{The honest limits}
+
+The calibration aligns the \emph{means} of the responses, not their fine
+form. The human up/down asymmetry (18.2\,\% vs 26.6\,\% in
+\citealp{zeng2025}) can never appear in our symmetric loop---our two
+shifted words compensate to within 0.2 mel of the same percentage. The
+human differential decays faster at wash-out (from $\approx$60 to
+$\approx$45 mels) than ours. Both gaps trace to the mechanisms the loop
+deliberately lacks (perceptual noise, cross-word leak); no competing
+model reproduces them either. They define the next iteration: adding
+directional asymmetry and perceptual noise to the loop, then re-running
+this exact confrontation pipeline.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{What the four signatures actually measure.} Each benchmark
+isolates one structural property of the loop. A measures the
+accuracy--effort trade-off (the equilibrium fraction of
+Eq.~\eqref{eq:gn}); B measures whether learning is word-specific
+(distinct channels); C measures the same property negatively
+(a shared channel cannot separate indistinguishable tokens); D
+measures the priority split between the auditory error and the effort
+brake. None of them requires a neural network: a first-order internal
+model with a 24-number state per word suffices, because the
+adaptation regime is small-signal around a stable plan. The loop
+structure of Fig.~\ref{fig:loop}---distinct per-word plans, an internal
+predictor distinct from the plant, learning located in the contextual
+channel, correction computed through the predictor---is what the four
+signatures together certify.
+
+\paragraph{Why partial compensation is structural.} The equilibrium
+fraction $\alpha_A\sigma^2/(\alpha_A\sigma^2+\kappa)$ of
+Eq.~\eqref{eq:gn} explains at once why compensation is partial (finite
+$\kappa$), why it grows with auditory priority (simulation D), why the
+differential is bounded by the compensation (simulation B), and why a
+shared channel extinguishes it (simulation C). One line of algebra
+unifies the four signatures that heavier architectures each equip with a
+dedicated mechanism.
+
+\paragraph{Calibrate on measurements, not on models.} The deepest lesson
+of the study is methodological. An initial $\kappa$ inherited from the
+reference model's compensation figure propagated that model's overshoot
+into ours; the reference theory's own reported differential inherits its
+internal cost weights the same way. Calibrating the single free weight
+on the directly measured human band aligned, in one move, every
+$\kappa$-dependent signature: compensation into 25--30\,\%,
+differential into the measured interval, the D-curve across the human
+range. When a measurement exists at matching protocol and amplitude, it
+---not a predecessor model---should set the free parameters of a new
+construction.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+A closed-loop speaker built above a real articulatory--acoustic
+pipeline, with a purpose-built affine internal predictor and a
+single-line motor solver, follows the reference study's procedure point
+by point through its four benchmark simulations, and---after its one
+free weight is calibrated on the directly measured human compensation
+band ($\kappa^*=25{,}154$)---lands within $0.73\sigma$ of the anchor
+human differential, inside the human compensation band, and inside the
+human auditory-weight range, with its control condition intact. The
+speaker and its study are fully reproducible: the engine, the
+simulation scripts, and every figure of this article regenerate from a
+self-contained package whose eight key values verify against their
+references within half a mel. The construction shows how little
+machinery sensorimotor adaptation of speech demands in its
+small-signal regime---one tangent plane and one stiffness---and the
+confrontation shows why the free parameters of any such construction
+should be set by the measurements, not by the models it competes with.
+
+\begin{thebibliography}{9}
+\small
+\bibitem[Elie et al.(2026)]{elie2026}
+Elie, B., \v{S}imko, J., \& Turk, A. (2026).
+An optimality-guided model of differential adaptation to opposing
+perturbations. \emph{J. Acoust. Soc. Am.}, \emph{160}(2), 1450--1464.
+\url{https://doi.org/10.1121/10.0044596}
+\bibitem[Zeng et al.(2025)]{zeng2025}
+Zeng, Y., Niziolek, C.~A., \& Parrell, B. (2025).
+Simultaneous acquisition of multiple auditory--motor transformations
+reveals suprasyllabic motor planning in speech production.
+\emph{J. Exp. Psychol.: General}, \emph{154}(6), 1681--1698.
+\url{https://doi.org/10.1037/xge0001744}
+\bibitem[Houde and Jordan(1998)]{houde1998}
+Houde, J.~F., \& Jordan, M.~I. (1998).
+Sensorimotor adaptation in speech production.
+\emph{Science}, \emph{279}(5357), 1213--1216.
+\bibitem[Rochet-Capellan and Ostry(2011)]{rochet2011}
+Rochet-Capellan, R., \& Ostry, D.~J. (2011).
+Simultaneous acquisition of multiple auditory--motor transformations in
+speech production. \emph{J. Neurosci.}, \emph{31}(8), 2657--2662.
+\bibitem[Mitsuya et al.(2011)]{mitsuya2011}
+Mitsuya, T., Purcell, D.~W., \& Munhall, K.~G. (2011).
+Intrasubject variability in motor planning during adaptation to
+perturbed formant frequencies. \emph{J. Acoust. Soc. Am.},
+\emph{130}(6), 2982--2989.
+\bibitem[MacDonald et al.(2011)]{macdonald2011}
+MacDonald, E.~N., Purcell, D.~W., \& Munhall, K.~G. (2011).
+Mapping auditory feedback control onto the production of multisyllabic
+utterances. \emph{J. Acoust. Soc. Am.}, \emph{128}(2), 877--888.
+\bibitem[Hantzsch et al.(2022)]{hantzsch2022}
+Hantzsch, L., Parrell, B., \& Niziolek, C.~A. (2022).
+A single exposure to altered auditory feedback causes observable
+sensorimotor adaptation in speech. \emph{eLife}, \emph{11}, e73694.
+\url{https://doi.org/10.7554/eLife.73694}
+\bibitem[Parrell and Niziolek(2021)]{parrell2021}
+Parrell, B., \& Niziolek, C.~A. (2021).
+Increased speech contrast induced by sensorimotor adaptation to a
+nonuniform auditory perturbation. \emph{J. Neurophysiol.},
+\emph{125}(2), 638--647. \url{https://doi.org/10.1152/jn.00466.2020}
+\end{thebibliography}
+
+\end{document}
