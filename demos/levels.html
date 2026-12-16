@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Levels — polar (2 DOF) vs parameters (7 DOF) + E4 transfer</title>
+<link rel="stylesheet" href="assets/shared.css">
+<style>
+  html, body { height: 100%; }
+  main { max-width: 1500px; }
+  #message {
+    border: 1px solid var(--blue);
+    background: rgba(77, 163, 255, 0.08);
+    color: var(--text);
+    border-radius: var(--radius);
+    padding: 10px 16px;
+    font-size: 15px;
+    text-align: center;
+  }
+  #message b { color: var(--blue); }
+</style>
+</head>
+<body>
+<div id="topbar"></div>
+<main>
+  <div id="message"></div>
+  <div class="row" style="flex: 1.15; min-height: 0;">
+    <section class="panel col grow">
+      <h2>Parameter level — 7 DOF <span class="tag">&Delta;_w in the Maeda frame, &kappa;* = 25,154</span></h2>
+      <canvas id="chartParam" class="plot"></canvas>
+    </section>
+    <section class="panel col grow">
+      <h2>Polar level — 2 DOF <span class="tag">(&Delta;&rho;, &Delta;&theta;) pre-projection, &kappa;*_pol = 150,000</span></h2>
+      <canvas id="chartPolar" class="plot"></canvas>
+    </section>
+  </div>
+  <div class="row" style="flex: 1.3; min-height: 0;">
+    <section class="panel" style="flex: 1;">
+      <h2>Classical signatures — identical at both levels</h2>
+      <div id="sigtable" style="margin-top: 4px;"></div>
+    </section>
+    <section class="panel col" style="flex: 1.25;">
+      <h2>E4 — transfer of the trained correction to untrained words
+        <span class="tag">/d&#x025b;b g&#x025b;z d&#x025b;g/, trained on /b&#x025b;d/ at +125 mels</span></h2>
+      <canvas id="e4" class="plot"></canvas>
+    </section>
+  </div>
+  <div id="controls"></div>
+  <div class="caption" id="caption"></div>
+</main>
+<footer id="pagefooter"></footer>
+
+<script src="assets/data_levels.js"></script>
+<script src="assets/shared.js"></script>
+<script>
+"use strict";
+(function () {
+  const L = window.DATA.levels;
+  const E = window.DATA.experiment;
+  const C = DM.COLORS;
+  DM.header("levels.html", "where feedback acts \u00b7 7 DOF vs 2 DOF");
+  DM.footer();
+
+  document.getElementById("message").innerHTML =
+    "The classical battery is <b>level-blind</b> \u2014 both loops reproduce it identically. " +
+    "<b>" + L.meta.message + "</b>";
+
+  const PH = L.simA.phaseBounds;
+  const NT = L.simA.t.length;
+  const DUR = 26;
+  const ACT2_T0 = 12;
+  const ACTS = [
+    { name: "Same signatures", t0: 0 },
+    { name: "E4 transfer", t0: ACT2_T0 },
+  ];
+
+  // ---------------- signature table ----------------
+  const sigtable = document.getElementById("sigtable");
+  (function buildSig() {
+    const S = L.signatures;
+    const rows = [
+      ["A \u00b7 hold compensation", S.compensation.param.toFixed(1) + " %",
+        S.compensation.polar.toFixed(1) + " %"],
+      ["A \u00b7 after-effect (washout)", DM.fmtSigned(S.afterEffect.param, 1) + " mels",
+        DM.fmtSigned(S.afterEffect.polar, 1) + " mels"],
+      ["B \u00b7 differential adaptation", S.differential.param.toFixed(1) + " mels",
+        S.differential.polar.toFixed(1) + " mels"],
+      ["C \u00b7 control differential", S.control.param.toFixed(1) + " mels",
+        S.control.polar.toFixed(1) + " mels"],
+    ];
+    let html = "<table class='data'><thead><tr><th>Signature</th>" +
+      "<th>Parameter level (7 DOF)</th><th>Polar level (2 DOF)</th></tr></thead><tbody>";
+    rows.forEach(r => {
+      html += "<tr><td>" + r[0] + "</td><td style='color:" + C.blue + "'>" + r[1] +
+        "</td><td style='color:" + C.orange + "'>" + r[2] + "</td></tr>";
+    });
+    html += "</tbody></table>";
+    html += "<div class='caption' style='margin-top:8px'>Within the small-signal regime " +
+      "the projection is locally linear: a 2-DOF correction at the gestural level and a " +
+      "7-DOF correction at the parameter level are observationally equivalent. " +
+      "Polar Jacobian singular values " + L.meta.svPolar.map(v => v.toFixed(0)).join(" / ") +
+      " vs " + L.meta.svParam.map(v => v.toFixed(0)).join(" / ") + " (parameter loop); " +
+      "both loops enter at 26.9% compensation.</div>";
+    sigtable.innerHTML = html;
+  })();
+
+  // ---------------- players ----------------
+  const player = new DM.Player({
+    duration: DUR, acts: ACTS, loop: false,
+    onAct(idx) { renderCaption(idx); },
+  });
+  DM.attachControls(document.getElementById("controls"), player,
+    { acts: ACTS.map(a => a.name) });
+
+  const caption = document.getElementById("caption");
+  function renderCaption(actIdx) {
+    caption.innerHTML = actIdx === 0
+      ? "<span class='lg'><span class='dot' style='background:" + C.blue + "'></span>parameter-level produced \u0394F1</span>" +
+        "<span class='lg'><span class='dot' style='background:" + C.orange + "'></span>polar-level produced \u0394F1</span>" +
+        "Simulation A replayed at both intervention levels (same protocol, same seed, both calibrated to " +
+        "<b>26.9%</b>): the trajectories are superposable \u2014 the standard signatures are invariant to the " +
+        "level at which feedback acts."
+      : "<span class='lg'><span class='dot' style='background:" + C.blue + "'></span>parameter-level transfer: homogeneous</span>" +
+        "<span class='lg'><span class='dot' style='background:" + C.orange + "'></span>polar-level transfer: erratic, sign-reversing</span>" +
+        "The trained correction alone is applied verbatim to three untrained words sharing the vowel. " +
+        "Parameter level: SD <b>" + L.e4.param.sd.toFixed(1) + " mels</b> (" + L.e4.param.ratio.toFixed(2) +
+        " \u00d7 trained). Polar level: SD <b>" + L.e4.polar.sd.toFixed(1) + " mels</b> (range " +
+        L.e4.polar.range.toFixed(1) + "), even reversing sign \u2014 the 2-DOF gesture is hostage to " +
+        "the context-dependent re-projection.";
+  }
+
+  // ---------------- chart helpers ----------------
+  function drawTrace(canvas, data, color, frac) {
+    const st = DM.fitCanvas(canvas);
+    const ctx = st.ctx;
+    DM.clear(ctx, st.w, st.h);
+    const box = { x: 46, y: 14, w: st.w - 60, h: st.h - 36 };
+    const yr = [-70, 145];
+    const mx = (x) => box.x + (x - 1) / (NT - 1) * box.w;
+    const my = (y) => box.y + (1 - (y - yr[0]) / (yr[1] - yr[0])) * box.h;
+    DM.axes(ctx, box, [1, NT], yr, {
+      xTicks: 6, yTicks: 4, fontSize: 10, xLabel: "trial",
+      yFmt: (v) => DM.fmtSigned(v, 0),
+    });
+    DM.band(ctx, mx, my, 30.5, 60, yr[0], yr[1], C.grid2, 0.45);
+    DM.band(ctx, mx, my, 150.5, 180, yr[0], yr[1], C.grid2, 0.45);
+    ctx.save();
+    ctx.strokeStyle = C.faint; ctx.globalAlpha = 0.5;
+    ctx.beginPath(); ctx.moveTo(box.x, my(0)); ctx.lineTo(box.x + box.w, my(0)); ctx.stroke();
+    ctx.restore();
+    const upto = Math.max(2, frac * NT);
+    const pts = [];
+    for (let i = 0; i < Math.floor(upto); i++) pts.push([i + 1, data[i]]);
+    DM.line(ctx, pts, mx, my, { color, width: 2 });
+    if (pts.length) {
+      DM.dot(ctx, mx(pts[pts.length - 1][0]), my(pts[pts.length - 1][1]), 3.5, color);
+    }
+    // end-of-hold annotation
+    if (upto > PH[2] - 6) {
+      const hold = data[PH[2] - 11];
+      const a = Math.min(1, (upto - (PH[2] - 6)) / 6);
+      ctx.save(); ctx.globalAlpha = a;
+      DM.text(ctx, DM.fmtSigned(L.meta.trainedDf1[color === C.blue ? "param" : "polar"], 1) + " mels",
+        mx(PH[2]) - 6, my(hold) - 10,
+        { size: 11.5, align: "right", color, mono: true, weight: "600" });
+      ctx.restore();
+    }
+    DM.text(ctx, "\u0394F1 (mels)", box.x + 8, box.y + 12, { size: 10.5, color: C.muted });
+  }
+
+  function drawE4(frac) {
+    const canvas = document.getElementById("e4");
+    const st = DM.fitCanvas(canvas);
+    const ctx = st.ctx;
+    DM.clear(ctx, st.w, st.h);
+    const box = { x: 56, y: 26, w: st.w - 66, h: st.h - 58 };
+    const yr = [-78, 26];
+    const words = L.e4.words;
+    const groups = words.length;
+    const groupW = box.w / groups;
+    const bw = Math.min(52, groupW * 0.22);
+    const my = (y) => box.y + (1 - (y - yr[0]) / (yr[1] - yr[0])) * box.h;
+    const mx0 = (gi, bi) => box.x + gi * groupW + groupW / 2 + (bi - 0.5) * (bw * 2 + 14);
+    DM.axes(ctx, box, [0, groups], yr, {
+      xTicks: 0, yTicks: 4, fontSize: 10, noXLabels: true,
+      yFmt: (v) => DM.fmtSigned(v, 0),
+    });
+    // trained level dashed line
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = C.muted; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(box.x, my(L.meta.trainedDf1.param));
+    ctx.lineTo(box.x + box.w, my(L.meta.trainedDf1.param));
+    ctx.stroke();
+    ctx.restore();
+    DM.text(ctx, "trained level " + L.meta.trainedDf1.param.toFixed(1) + " mels",
+      box.x + box.w - 6, my(L.meta.trainedDf1.param) - 6,
+      { size: 10.5, align: "right", color: C.muted });
+    // bars
+    const grow = Math.min(1, frac * 1.15);
+    for (let gi = 0; gi < groups; gi++) {
+      const w = words[gi];
+      const vals = [[L.e4.param.vals[gi], C.blue, "param"], [L.e4.polar.vals[gi], C.orange, "polar"]];
+      vals.forEach(function (v, bi) {
+        const x = mx0(gi, bi);
+        const yv = v[0] * grow;
+        const y0 = my(0), y1 = my(yv);
+        ctx.fillStyle = v[1];
+        ctx.globalAlpha = 0.9;
+        ctx.fillRect(x - bw / 2, Math.min(y0, y1), bw, Math.abs(y1 - y0));
+        ctx.globalAlpha = 1;
+        const shown = v[0] * grow;
+        DM.text(ctx, DM.fmtSigned(shown, 1), x, (yv < 0 ? y1 : y1) - 5,
+          { size: 10.5, align: "center", color: v[1], mono: true, weight: "600" });
+      });
+      DM.text(ctx, "/" + w + "/", box.x + gi * groupW + groupW / 2, box.y + box.h + 15,
+        { size: 12, align: "center", color: C.text });
+    }
+    // legend
+    DM.text(ctx, "\u25a0 parameter (7 DOF)", box.x + 4, box.y + 16, { size: 11, color: C.blue });
+    DM.text(ctx, "\u25a0 polar (2 DOF)", box.x + 128, box.y + 16, { size: 11, color: C.orange });
+    // SD readouts fade in
+    if (frac > 0.86) {
+      const a = Math.min(1, (frac - 0.86) / 0.12);
+      ctx.save(); ctx.globalAlpha = a;
+      DM.text(ctx, "across-word SD " + L.e4.param.sd.toFixed(1) + " mels \u00b7 range " +
+        L.e4.param.range.toFixed(1) + " \u00b7 transfer ratio " + L.e4.param.ratio.toFixed(2),
+        box.x + 4, box.y + 32, { size: 11, color: C.blue, mono: true });
+      DM.text(ctx, "across-word SD " + L.e4.polar.sd.toFixed(1) + " mels \u00b7 range " +
+        L.e4.polar.range.toFixed(1) + " \u00b7 transfer ratio " + L.e4.polar.ratio.toFixed(2),
+        box.x + 4, box.y + 45, { size: 11, color: C.orange, mono: true });
+      ctx.restore();
+    }
+  }
+
+  // ---------------- render loop ----------------
+  function render(frac, t) {
+    const actIdx = player.actAt(t);
+    if (actIdx === 0) {
+      // both level traces complete their sweep within act 1
+      const f = Math.min(1, t / ACT2_T0);
+      drawTrace(document.getElementById("chartParam"), L.simA.param, C.blue, f);
+      drawTrace(document.getElementById("chartPolar"), L.simA.polar, C.orange, f);
+    } else {
+      // traces stay complete; E4 bars animate
+      drawTrace(document.getElementById("chartParam"), L.simA.param, C.blue, 1);
+      drawTrace(document.getElementById("chartPolar"), L.simA.polar, C.orange, 1);
+      drawE4((t - ACT2_T0) / (DUR - ACT2_T0));
+    }
+  }
+  player.render = render;
+
+  window.addEventListener("resize", function () { player.render(player.t / player.duration, player.t); });
+  renderCaption(0);
+  player.render(0, 0);
+  if (!DM.reducedMotion) player.play();
+  // exposed for deep-linking and automated tests
+  window.__DEMO__ = { player: player };
+})();
+</script>
+</body>
+</html>

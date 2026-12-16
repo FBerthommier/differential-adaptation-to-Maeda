@@ -1,0 +1,71 @@
+[   0.0 s] Simulation A (kappa* = 25154, bEd, +125 mels, seed 1)
+[   5.2 s]   A hold dF1 = -33.6 mels (26.9% | article: -33.6 mels, 26.9%) | washout -34.7 (article: -34.7) | heard +91.4
+[   5.2 s] Simulation B (opposing shifts on bEd gEd dEd, seed 2)
+[  22.2 s]   B bɛd: hold -33.6 mels
+[  22.2 s]   B gɛd: hold +33.4 mels
+[  22.3 s]   B dɛd: hold +0.0 mels
+[  22.3 s]   B differential = -67.1 mels (article: 67.1 | Zeng 2025: 62.17 +/- 6.77)
+[  22.3 s] Simulation C (3 identical tokens of bEd, shared channel, seed 3)
+[  47.4 s]   C bɛd#1: hold -0.4 mels
+[  47.4 s]   C bɛd#2: hold +0.4 mels
+[  47.4 s]   C bɛd#3: hold -0.0 mels
+[  47.4 s]   C residual differential = -0.9 mels (article: 0.9)
+[  47.4 s] Simulation D (auditory weight sweep, protocol 10/10/150/0, seed 4)
+[  55.2 s]   D alpha=0.00 -> -0.0%
+[  60.1 s]   D alpha=0.25 -> 16.0%
+[  65.2 s]   D alpha=0.50 -> 26.0%
+[  69.7 s]   D alpha=0.75 -> 32.8%
+[  74.3 s]   D alpha=1.00 -> 37.8%
+[  74.3 s] Calibration sweep + gap score
+[  74.4 s]   gap score before 158.9 -> after 27.5 (article: 158.9 -> 27.8); reference theory 192.7 (article: 192.7)
+[  74.4 s] wrote data_experiment.js (30.4 KB)
+[  74.4 s] Manifold: projection of the simulation-A path
+[  74.4 s]   A table: dist 0.303->0.387->0.390 (article: 0.355->0.392->0.376) | rho 0.779->0.791 (article: 0.78->0.79) | theta 4.289->4.343 (article: 4.29->4.35)
+[  74.4 s]   tangential share 96% (article: 70%), dTheta +0.054 rad (article: +0.05)
+[  74.4 s]   per-param at hold (Maeda units): [0.12, -0.15, -0.04, 0.1, 0.01, 0.01, -0.03] (article: 0.10 -0.12 -0.04 0.08 0.01 0.01 -0.03)
+[  74.4 s]   per-param % of Psi1: [7.9, -5.9, -1.5, 3.7, 0.5, 0.3, -1.6] (article max: 6.5% on Jaw)
+[  74.4 s]   plan: dist 0.303 (article: 0.30), rho 0.779, theta 4.289
+[  74.4 s] wrote data_manifold.js (40.3 KB)
+[  74.4 s] Tract: VLAM contours along the cycle and the bEd trajectories
+[  76.4 s]   bEd trajectory: 128 frames -> 32 samples; hold correction [0.12, -0.15, -0.04, 0.1, 0.01, 0.01, -0.03]
+[  76.5 s] wrote data_tract.js (67.3 KB)
+[  76.5 s] Audio: VLAM synthesis of the demo clips
+[  80.4 s] audio audio_bed_baseline.wav: 1.28 s, -3.0 dBFS
+[  80.4 s]   heard-feedback articulatory step (Maeda units): [-0.217, 0.585, -0.459, -0.704, -1.192, -0.224, 1.299] (least-norm, all 7)
+[  80.4 s]   nucleus F1 495 Hz -> 626 Hz (+117 mels)
+[  84.0 s] audio audio_bed_heard.wav: 1.28 s, -3.0 dBFS
+[  88.2 s] audio audio_bed_hold.wav: 1.28 s, -3.0 dBFS
+[  96.4 s] audio audio_badigu_baseline.wav: 2.56 s, -3.0 dBFS
+[ 104.4 s] audio audio_badigu_ramp.wav: 2.56 s, -3.0 dBFS
+[ 112.7 s] audio audio_badigu_hold.wav: 2.56 s, -3.0 dBFS
+[ 121.1 s] audio audio_badigu_washout.wav: 2.56 s, -3.0 dBFS
+[ 121.1 s] wrote data_audio.js (1.1 KB)
+[ 121.1 s] Polar twin loop (article Sec. 3) -- consumer-side reconstruction
+[ 121.1 s]   param-loop singular values: [185.4, 58.4, 15.6] (article: 185, 58)
+[ 121.2 s]   polar-loop singular values: [479.9, 130.4] (article: 479, 132)
+[ 121.2 s]   calibrating kappa_pol on the 26.9% target (bisection, seed 1)
+[ 126.5 s]     kappa_pol =    460000 -> 13.1%
+[ 131.8 s]     kappa_pol =    240000 -> 20.6%
+[ 136.8 s]     kappa_pol =    130000 -> 28.9%
+[ 141.7 s]     kappa_pol =    185000 -> 24.1%
+[ 146.7 s]     kappa_pol =    157500 -> 26.2%
+[ 152.0 s]     kappa_pol =    143750 -> 27.5%
+[ 157.3 s]     kappa_pol =    150625 -> 26.9%
+[ 162.7 s]     kappa_pol =    147188 -> 27.2%
+[ 167.8 s]     kappa_pol =    148906 -> 27.0%
+[ 167.8 s]   retained kappa_pol = 149766 (article build: 150,000)
+[ 167.8 s]   simulation A, polar level (calibrated kappa_pol, seed 1)
+[ 173.1 s]   polar A hold: -33.7 mels (26.9% | article: 26.9%) washout -34.7 (article: -34.6)
+[ 173.1 s]   simulation B, polar level (seed 2)
+[ 189.1 s]   polar B hold: bɛd -33.7 / gɛd +33.0 / dɛd +0.0 -> differential -66.7 (article: 66.5)
+[ 189.1 s]   simulation C, polar level (shared channel, seed 3)
+[ 204.8 s]   polar C differential: -0.9 (article: 0.9)
+[ 204.8 s]   E4 transfer (train bEd +125, apply verbatim to dEb gEz dEg)
+[ 204.8 s]   trained corrections: |delta| = 0.223 (param), polar (d rho, d theta) = (+0.0059, +0.0893)
+[ 204.9 s]   E4 dɛb: param -28.4 | polar -69.1 mels
+[ 205.0 s]   E4 gɛz: param -34.0 | polar -14.6 mels
+[ 205.1 s]   E4 dɛg: param -29.0 | polar +9.7 mels
+[ 205.1 s] wrote data_levels.js (3.6 KB)
+[ 205.1 s]   E4 param: [-28.4, -34.0, -29.0] (article: -23.1 -27.9 -24.1)
+[ 205.1 s]   E4 polar: [-69.1, -14.6, 9.7] (article: -64.2 -8.3 +14.3)
+[ 205.1 s] ALL ASSETS GENERATED OK

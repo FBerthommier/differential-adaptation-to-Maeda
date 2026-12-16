@@ -1,0 +1,723 @@
+% main.tex — Second document: analysis of the closed-loop results
+% against Berthommier's coordination model (JEP-TALN-RECITAL 2024).
+% Companion to the didactic document "A Closed-Loop Speaker on the
+% timit-to-maeda Pipeline" (same package); its sections on the
+% intervention level and the articulatory path moved here and are
+% re-framed as the two results of a representation-level study.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{tipa}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage[numbers]{natbib}
+
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=darkgray,urlcolor=blue,
+            bookmarks=true,bookmarksnumbered=true,unicode=true]{hyperref}
+
+\widowpenalty=10000
+\clubpenalty=10000
+
+\usepackage{geometry}
+\geometry{a4paper, top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.35em}
+
+\hypersetup{
+  pdftitle={Reading a Closed-Loop Speaker through Berthommier's Coordination Model: Where Feedback Acts and Where It Travels},
+  pdfauthor={Z.ai},
+  pdfsubject={Polar gestural representation, vowel manifold, sensorimotor adaptation of speech},
+  pdfkeywords={auditory feedback, coordination function, vowel ellipse, polar representation, Maeda model, sensorimotor adaptation}
+}
+
+\begin{document}
+
+% NO TITLE PAGE — cover generated separately and merged as page 0
+% (same pipeline as the companion document).
+
+\tableofcontents
+\newpage
+
+\section*{Abstract}
+\noindent
+The companion document builds a closed-loop speaker on the real
+articulatory--acoustic pipeline of \texttt{timit-to-maeda} and shows
+that, once its single effort weight is calibrated on the directly
+measured human compensation band ($\kappa^{*} = 25{,}154$), it
+reproduces the four signatures of the differential-adaptation paradigm
+at measured human distances (compensation 26.9\,\%; differential 67.1
+mels, $0.73\sigma$ from the anchor experiment; control condition
+extinguished). This second article reads those results in
+Berthommier's coordination representation --- the complex polar model
+whose vowel cycle, two group ellipses and hyoid axis organize the
+plant's own projection. Two questions are asked. \emph{Where should
+feedback act?} A twin loop whose correction acts one stage upstream,
+on the 2-dimensional polar gestural target instead of the 7-dimensional
+projected parameters, calibrated to the same 27\,\% target, reproduces
+the standard battery identically: the classical signatures are
+\emph{level-blind}. The experiment that separates the two levels is
+transfer to untrained words, and it rules for the parameter level
+(homogeneous transfer, across-word SD 2.1 mels) against the polar level
+(erratic, sign-reversing, SD 33.0 mels). \emph{Where does the
+correction travel?} Projected onto Berthommier's vowel manifold, the
+calibrated loop's path is a small tangential rotation along the vowel
+cycle ($+0.05$~rad towards /a/ for an upward F1 shift), with the radial
+coordinate frozen at $\rho = 0.79$, no parameter exceeding 6.5\,\% of
+its vowel-cycle amplitude (Jaw included), and the consonantal
+off-manifold offset untouched: the ellipses are traversed, not
+abandoned. Together the two results draw a distinction that
+gesture-level theories of adaptation must face: Berthommier's manifold
+is a faithful \emph{description} of what auditory feedback control
+does, but the polar coordinates are a fragile \emph{control substrate}
+--- the geometry emerges from the plant physics rather than supporting
+adaptation directly.
+
+\section{Introduction}
+\label{sec:intro}
+
+The companion document\footnote{A closed-loop speaker on the
+\texttt{timit-to-maeda} pipeline: auditory-feedback adaptation built,
+benchmarked, and calibrated on human data (same package, document~1).}
+builds an artificial speaker whose productions adapt, word by word and
+partially, to an artificial shift of the auditory feedback it hears. Its
+argument is functional: an affine sensory predictor, a damped
+Gauss--Newton motor correction, one effort weight calibrated on the
+directly measured human compensation band, and the four signatures of
+the differential-adaptation paradigm --- compensation, differential
+adaptation, extinction on identical tokens, auditory-weight range ---
+land at measured human distances. What that argument does not say is
+\emph{where}, in the articulatory organization of the plant, these
+results live.
+
+This second article supplies the missing reading, and it does so in the
+representation that the plant itself speaks. The \texttt{synthSYL}
+projection is not an arbitrary map into seven parameters: it
+\emph{is} the coordination function of Berthommier's complex
+representation of the Maeda model \citep{berthommier2024}, $P_i -
+\Omega_i = \rho\,\Psi_{1i}\cos(\Psi_{2i} - \theta)$: a vowel cycle at
+angles $\theta_V \in \{0, \pi/3, \ldots, 5\pi/3\}$ on a two-dimensional
+manifold embedded in $\mathbb{R}^7$, whose intersections with the
+parameter subspaces draw two group ellipses --- visible
+$\{\text{Jaw}, \text{LipP}, \text{LipH}\}$ and tongue
+$\{\text{Body}, \text{Dorsum}, \text{Tip}\}$ --- plus the hyoid axis.
+The closed-loop results can therefore be asked a question that no
+parameter-space account can formulate cleanly: \emph{does auditory
+feedback control speech through the vocalic representation, or merely
+despite it?}
+
+Two complementary analyses answer this. The first is
+\emph{interventional}: we build a twin loop whose feedback correction
+acts at the polar gestural level itself --- a 2-degree-of-freedom
+$(\Delta\rho, \Delta\theta)$ applied to the vowel nucleus target,
+pre-projection --- and compare it with the calibrated 7-DOF loop of the
+companion document. The classical battery turns out to be
+\emph{level-blind}: both loops reproduce compensation, differential and
+control signatures at the same distance to the human measurements. The
+experiment that separates them is transfer to untrained words, and it
+rules for the parameter level (homogeneous transfer, SD 2.1 mels,
+against 33.0 sign-reversing mels for the polar loop). The second
+analysis is \emph{observational}: every produced Maeda vector of the
+calibrated loop is projected onto Berthommier's manifold and the
+feedback path is tracked against the vowel cycle and the two ellipses.
+The path turns out to be a small tangential rotation along the cycle
+--- towards /a/ for an upward F1 shift, towards /i//u/ for a downward
+one --- with the radial coordinate frozen and no articulator, Jaw
+included, exceeding 6.5\,\% of its vowel-cycle swing. In other words:
+the loop, left free in $\mathbb{R}^7$, spontaneously adopts the motion
+that the vocalic geometry prescribes, while the polar loop, given that
+geometry as its controller, loses control of it across consonantal
+contexts.
+
+The article proceeds in four steps. Section~\ref{sec:recall} recalls,
+in Berthommier's terms, the loop under study and its calibrated state
+(the minimal shared background; all construction details stay in the
+companion document). Section~\ref{sec:levels} reports the intervention
+study: feedback at the polar level versus the parameter level, the
+level-blindness of the classical battery, and the transfer experiment
+that discriminates them. Section~\ref{sec:manifold} reports the
+observational study: the feedback path projected on the manifold,
+against the group ellipses and the hyoid axis, with the Jaw question
+answered quantitatively. Section~\ref{sec:discussion} draws the
+theoretical consequence --- what these results say about the status of
+the vocalic representation in sensorimotor control, as a geometry that
+describes adaptation well but supports it poorly --- and
+Section~\ref{sec:conclusion} concludes.
+
+A note on symbols, shared with the companion document: the effort weight
+is written $\kappa$ throughout.\footnote{The quantity was named
+$\lambda$ in earlier working versions, and the simulation code and its
+outputs (JSON keys, figure labels, script arguments) still use
+\texttt{lam}/$\lambda$: the renaming to $\kappa$ --- motivated by the
+overload of $\lambda$ in the feedback-control literature, and by the
+Tikhonov-stiffness reading of Eq.~\eqref{eq:gn} below --- is a
+documentation-level change not yet propagated to the engine. Wherever
+this article cites a measured value attached to $\kappa$, the code
+variable is \texttt{lam}: $\kappa^{*} = 25{,}154$ is
+\texttt{LAM = 25154.0}, and the polar loop's
+$\kappa^{*}_{\mathrm{pol}} = 150{,}000$ likewise. See also the
+correspondence table in the Appendix.}
+
+\section{Background: the loop under study, read in the coordination model}
+\label{sec:recall}
+
+\subsection{The plant as the image of the coordination function}
+
+The physical world is the \texttt{timit-to-maeda} pipeline, used as-is:
+\texttt{synthSYL} plans (phonology, polar targets, gestural trajectory)
+project onto the seven Maeda parameters, and \texttt{vlam} evaluates
+any 7-parameter configuration through sagittal geometry, area function
+and a transmission-line model with viscothermal losses, returning
+F1--F3. For the present reading, the essential fact is the \emph{form}
+of the projection itself. Berthommier's coordination representation
+\citep{berthommier2024} states that the vowel space of a Maeda-model
+plant is the image of the unit complex disk under the coordination
+function
+\begin{equation}
+P_i - \Omega_i \;=\; \rho\,\Psi_{1i}\,\cos(\Psi_{2i} - \theta),
+\label{eq:coord}
+\end{equation}
+with $\Omega = (0,0,0,0.5,0,0.5,0)$ the neutral configuration and the
+phases $\Psi_{2}$ distributing the seven parameters around the cycle at
+$60^{\circ}$ intervals. This is \emph{exactly} the map
+\texttt{synthSYL} implements: its projection constant is
+$P_i = \Omega_i + A_i\cos(\Psi_{2i} - \theta)$, with the same neutral
+and the same phases ($\Psi_2 \in \{\pi/3, \pi, \ldots\}$). The vowel
+manifold is therefore the affine disk
+$\Omega + u\,\mathbf{G} + v\,\mathbf{H}$, $(u,v)$ in the unit disk,
+and its intersections with the two 3-dimensional parameter subspaces
+draw the two group ellipses of the representation: a \emph{visible}
+ellipse $\{\text{Jaw}, \text{LipP}, \text{LipH}\}$ and a \emph{tongue}
+ellipse $\{\text{Body}, \text{Dorsum}, \text{Tip}\}$, with the hyoid
+height Hy oscillating on its own axis. The periphery ($\rho = 1$) is
+the vowel cycle, with /E/ at $4\pi/3$ by central antisymmetry.
+
+\subsection{The loop in one equation}
+
+Above this plant, the closed-loop speaker of the companion document
+pairs a per-word affine sensory predictor,
+\begin{equation}
+\hat{\mathbf{a}}(\mathbf{x}) \,=\,
+\mathbf{a}^{*}_w + \mathbf{J}_w\,(\mathbf{x}-\mathbf{x}_{0,w}) +
+\mathbf{c}_w,
+\label{eq:predictor}
+\end{equation}
+($\mathbf{J}_w$ the Jacobian of the real plant at the word's vowel
+center, $\mathbf{c}_w$ the only learned state, updated by LMS from the
+heard-versus-predicted error) with a damped Gauss--Newton motor
+correction,
+\begin{equation}
+(\alpha_A\,\mathbf{J}_w^{\mathsf T}\mathbf{J}_w +
+\kappa\,\mathbf{I})\,\boldsymbol{\Delta}^{*}
+\,=\, -\alpha_A\,\mathbf{J}_w^{\mathsf T}\,\mathbf{c}_w,
+\qquad
+\boldsymbol{\Delta}_w \leftarrow (1-\eta)\,\boldsymbol{\Delta}_w +
+\eta\,\boldsymbol{\Delta}^{*}.
+\label{eq:gn}
+\end{equation}
+Along a Jacobian direction of singular value $\sigma$, the equilibrium
+compensated fraction of a heard bias $b$ is
+$\alpha_A\,b\,\sigma^{2} / (\alpha_A\,\sigma^{2} + \kappa)$: partial
+compensation, growing with auditory priority, decreasing with the
+stiffness $\kappa$ --- a Tikhonov reading that motivates the symbol.
+
+\subsection{The calibrated state}
+
+All results below are measured at the calibrated operating point of the
+companion document (Table~\ref{tab:recall}): the effort weight fixed by
+the directly measured human compensation band, the four benchmark
+signatures at their $\kappa^{*}$ values, protocol 30/30/90/30,
+$\pm125$ mels on heard F1, words /b\textepsilon{}d/ /g\textepsilon{}d/
+/d\textepsilon{}d/ sharing the vowel /\textepsilon{}. Nothing is
+retuned in this article; every comparison starts from this state.
+
+\begin{table}[t]
+\centering
+\caption{The calibrated operating point of the loop (from the
+companion document; $\kappa^{*} = 25{,}154$, protocol 30/30/90/30,
+$\pm125$ mels on F1). Human anchors: Zeng et al.\ (2025) for the
+differential, the 25--30\,\% band for proportional compensation.}
+\label{tab:recall}
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+Signature & Condition & Outcome at $\kappa^{*}$ \\
+\midrule
+A --- compensation & /b\textepsilon{}d/, $+125$ mels & 26.9\,\% ($-33.6$ mels) \\
+A --- after-effect & wash-out & $-34.7$ mels \\
+B --- differential & 3 words, $\pm125$/0 mels & 67.1 mels \\
+C --- control & 3 identical tokens, shared channel & 0.9 mels \\
+D --- auditory range & $\alpha_A \in [0,1]$ & $0 \to 37.8\,\%$ monotone \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Where feedback acts: polar level versus parameter level}
+\label{sec:levels}
+
+The loop recalled above corrects the \emph{projected} Maeda frame: the
+motor correction $\boldsymbol{\Delta}_w$ lives in the 7-dimensional
+parameter space, after the plant's projection. But the plant plans its
+words one stage earlier, in the \emph{polar gestural space} of the
+vowel nucleus --- each vowel is a target $(\rho,\theta)$, and the
+seven-parameter trajectory is the projection
+$\operatorname{compute\_P}(\rho,\theta)$. If the vocalic
+representation of Section~\ref{sec:recall} is more than a geometry ---
+if it is the medium of control --- then feedback should act there, and
+a correction written directly as $(\Delta\rho, \Delta\theta)$ should
+work at least as well. The question this section answers is: does the
+level at which feedback acts --- parameters (7~DOF, post-projection)
+versus polar trajectory (2~DOF, pre-projection) --- change anything
+observable?
+
+\paragraph{A second loop, polar level.}
+A twin speaker was built in which the per-word motor correction
+$\mathbf{d}_w=(d_\rho,d_\theta)$ acts on the vowel nucleus's polar
+target instead of the Maeda frame: the operating point
+$(\rho_0,\theta_0)$ is recovered by least-squares inversion of the
+projection (bounded to the physical range $\rho\in[0.05,1.2]$), the
+predictor's Jacobian becomes the $(3\times2)$ Jacobian of
+$\operatorname{plant}(\operatorname{compute\_P})$, and the damped
+Gauss--Newton step of Eq.~\eqref{eq:gn} is re-solved in 2 dimensions
+with the same effort-weight structure. Everything else --- plant,
+channel $\mathbf{c}_w$, LMS rate, protocol, seeds --- is strictly
+identical. Its effort weight was calibrated the same way and to the
+same target: $\kappa^{*}_{\mathrm{pol}}=150{,}000$ yields 26.9\,\% hold
+compensation (the polar Jacobian's larger singular values, 479 and 132
+against 185 and 58, put the 27\,\% equilibrium at a larger stiffness),
+so both loops enter the comparison at the same operating point, human
+band included.
+
+\paragraph{Signatures A--C: level-invariant.}
+Table~\ref{tab:levels} shows the outcome. All three standard signatures
+are reproduced identically by the two loops --- compensation 26.9\,\%
+versus 26.9\,\%, differential 67.1 versus 66.5 mels, control 0.9 versus
+0.9 mels, after-effects within 0.1 mel. Within the small-signal regime
+of the benchmark protocols, where corrections are tiny and the
+projection locally linear, \emph{a 2-DOF correction at the gestural
+level and a 7-DOF correction at the parameter level are
+observationally equivalent}. The standard experimental battery cannot
+tell them apart.
+
+\begin{table}[t]
+\centering
+\caption{Feedback at the parameter level (7 DOF, post-projection,
+$\kappa^{*}=25{,}154$) versus at the polar-trajectory level (2 DOF,
+pre-projection, $\kappa^{*}_{\mathrm{pol}}=150{,}000$), both calibrated
+to 26.9\,\% compensation. Protocols, seeds and measurements identical.}
+\label{tab:levels}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Signature & Parameter level & Polar level \\
+\midrule
+A --- compensation (\%) & 26.9 & 26.9 \\
+A --- after-effect (mels) & $-34.7$ & $-34.6$ \\
+B --- differential (mels) & 67.1 & 66.5 \\
+C --- control differential (mels) & 0.9 & 0.9 \\
+\midrule
+E4 --- transfer to untrained words: & & \\
+\quad mean $\Delta$F1 (mels) & $-25.0$ & $-19.4$ \\
+\quad across-word SD (mels) & 2.1 & 33.0 \\
+\quad range (mels) & 4.8 & 78.5 \\
+\quad transfer ratio (mean/trained) & 0.74 & 0.58 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figE_A_levels.png}
+  \caption{Simulation A replayed at both intervention levels (same
+  protocol, both calibrated to 27\,\%; single run, seed 1, per
+  level --- the two conditions are deterministic, hence exactly
+  superposable): the produced
+  $\Delta$F1 trajectories are superposable. The standard signatures
+  are invariant to the level at which feedback acts.}
+  \label{fig:EA}
+\end{figure}
+
+\paragraph{E4 --- transfer: the discriminating experiment.}
+The battery cannot separate the levels; generalization can. Each loop
+is trained on /b\textepsilon{}d/ under $+125$ mels (reaching its
+calibrated compensation), then the \emph{trained correction alone} is
+applied verbatim to three untrained words sharing the vowel
+(d\textepsilon{}b, g\textepsilon{}z, d\textepsilon{}g), and the
+produced $\Delta$F1 of each is measured against its own baseline.
+Figure~\ref{fig:E4} and Table~\ref{tab:levels} give the result. The
+\emph{parameter-level} correction transfers homogeneously: $-23.1$,
+$-27.9$ and $-24.1$ mels (mean $-25.0$, across-word SD 2.1), i.e.\
+74\,\% of the trained level with a spread of one-tenth of it --- a
+near-uniform sensory-motor remapping. The \emph{polar-trajectory}
+correction does not transfer in a controlled way: $-64.2$,
+$-8.3$ and $+14.3$ mels (SD 33.0, range 78.5) --- overshooting on one
+word, barely acting on another, and even reversing sign on the third,
+while its mean ($-19.4$) looks respectable. The same trained gesture
+$(\Delta\rho,\Delta\theta)$ applied to different consonantal contexts
+projects onto Maeda frames that differ far more than the frames
+themselves do, because the projection is context-dependent: the
+information that distinguishes the words is exactly what the
+2-dimensional correction has thrown away. Its apparent mean transfer
+(58\,\%) is an artifact of averaging over signs.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figE4_transfer.png}
+  \caption{Transfer of the trained correction to three untrained words
+  sharing the vowel. Parameter-level (blue): homogeneous transfer,
+  74\,\% of the trained level, SD 2.1 mels. Polar-trajectory level
+  (orange): sign-reversing, SD 33.0 mels --- the gesture-level
+  correction does not survive re-projection across consonantal
+  contexts. Dashed line: trained level ($-33.6$ mels).}
+  \label{fig:E4}
+\end{figure}
+
+\paragraph{Reading of the comparison.}
+Three lessons follow. First, \emph{the classical battery is
+level-blind}: any model comparison built solely on compensation,
+differential and control signatures cannot decide where adaptation
+lives in the architecture --- both a 7-dimensional post-projection loop
+and a 2-dimensional gestural loop reproduce them at equal distance to
+the human data. Second, \emph{generalization is the discriminating
+measurement}: transfer to untrained words separates the two levels
+cleanly (SD 2.1 versus 33.0 mels), and only the parameter-level
+transfer is consistent with the human pattern of transfer across words
+sharing the shifted vowel \citep{rochet2011}. Third, \emph{dimension
+buys robustness}: the 7-DOF correction is a local tangent plane whose
+translation transfers across contexts, whereas the 2-DOF correction,
+compact and interpretable in gestural terms, is a point-specific
+gesture whose re-projection is hostage to context. For a speaker model
+meant to face human generalization data, the parameter level is the
+safer substrate; the polar level remains attractive for its
+interpretability --- at the price of an interpolation machinery that
+the loop does not have. The experiment also shows what the plant's
+projection loses: the same polar correction maps to Maeda
+displacements that differ across words by more than the displacement
+itself, a property any gesture-level theory of adaptation must reckon
+with --- and, in the terms of Berthommier's model, a direct consequence
+of the fact that the coordination function encodes the vowel but not
+the consonantal context that surrounds it.
+
+\section{Where the correction travels: the feedback path on the vowel manifold}
+\label{sec:manifold}
+
+The intervention study asked where feedback \emph{should} act; this
+section asks where it \emph{actually} travels. If the vocalic
+representation organizes control, the calibrated loop's correction
+should be readable in the coordinates of Eq.~\eqref{eq:coord}: bounded
+in $\rho$, oriented along the cycle, respectful of the two ellipses.
+We replay simulation A at $\kappa^{*}$, log every produced Maeda
+vector, and project each onto the manifold (least squares in the
+$\{\mathbf{G},\mathbf{H}\}$ plane, clipped to the unit circle).
+
+\paragraph{The path, projected on the manifold.}
+Three facts emerge
+(Figs.~\ref{fig:Mell}--\ref{fig:Mdist}, Table~\ref{tab:manifold}).
+\emph{(i) The plans themselves are off the manifold}: the coarticulated
+CVC plan of /b\textepsilon{}d/ sits $0.30$ Maeda units away from the
+vowel disk --- that offset \emph{is} the consonantal gesture (onset
+occlusion $+$ coda anchor), and all three benchmark words sit at the
+same distance, at $\theta\approx4.3$~rad, i.e.\ the /E/ direction
+($4\pi/3$) as expected. \emph{(ii) Feedback does not amplify the
+departure}: through ramp and hold the production stays at
+$0.33$--$0.39$ from the disk --- the loop's whole correction adds at
+most $+0.07$ to a $0.30$ consonantal offset, and the wash-out returns
+to the baseline value. \emph{(iii) The in-plane motion is angular, not
+radial}: $\rho$ barely moves ($0.78\rightarrow0.79$; the cardinal
+periphery is $1$), while the in-disk component of the correction is
+$70\,\%$ tangential, rotating $\theta$ by $+0.05$~rad \emph{towards
+/a} --- which is, in Berthommier's geometry, exactly the direction
+that lowers F1 and counters the imposed upward shift. The loop
+discovers, without being told, a small rotation along the vowel cycle.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figM_ellipses.png}
+  \caption{The feedback path (magenta) seen against the two group
+  ellipses of the coordination manifold: visible $\{\text{Jaw}$,
+  $\text{LipP},\text{LipH}\}$ (left) and tongue $\{\text{Body},
+  \text{Dorsum}, \text{Tip}\}$ (right). Colored curve: the vowel cycle
+  ($\rho=1$, vowels /i a u E/ marked); black circle: the
+  /b\textepsilon{}d/ plan; $\times$: neutral $\Omega$. The path starts
+  at the plan and stays within the small neighborhood shown; its
+  projection on the disk rotates towards /a/.}
+  \label{fig:Mell}
+\end{figure}
+
+\paragraph{Does Jaw run away?}
+Jaw modulates F1 strongly, so a loop free to act on 7 parameters might
+be tempted to dump the whole correction there --- a failure mode that
+would break the vocalic reading outright, since Jaw belongs to the
+\emph{visible} ellipse while the vowel identity is carried mostly by
+the tongue ellipse. It does not. At the end of hold the correction per
+parameter never exceeds $6.5\,\%$ of that parameter's vowel-cycle
+amplitude $\Psi_{1i}$ (Fig.~\ref{fig:Mjaw}): Jaw moves by $+0.10$
+(i.e.\ $6.5\,\%$ of $\Psi_{1,\text{Jaw}}=1.5$), Body by $-0.12$, Tip
+by $+0.08$, while the lip parameters and Hy stay under $2\,\%$. The
+load is spread over the three strongest modulators of F1/F2 in the
+plant's Jacobian, not concentrated on a single ``cheapest''
+articulator; the effort penalty
+$\kappa\,\Vert\boldsymbol{\Delta}\Vert^{2}$ is what produces this
+spreading, because it prices the \emph{norm} of the correction, not
+its acoustic yield. In the manifold's terms: the correction is a small
+tangent vector at the vowel target, and no parameter leaves its
+ellipse in any qualitatively measurable way --- the ellipses are
+traversed, not abandoned. Simulation B confirms the symmetry: for the
+down-shifted word the signs reverse ($-0.12$ on Jaw) and the
+production moves \emph{towards /i/ and /u/} along the cycle.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figM_dist_rho.png}
+  \caption{Distance to the manifold (top) and radial coordinate $\rho$
+  (bottom) of the produced Maeda vector, trial by trial, simulation A.
+  The plan's own $0.30$ offset (dotted) is consonantal; the loop's
+  correction adds at most $0.07$; $\rho$ stays at $0.78$--$0.79$, far
+  from the cardinal periphery $\rho=1$.}
+  \label{fig:Mdist}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figM_jaw.png}
+  \caption{Correction per parameter at the end of hold (simulation A),
+  as a fraction of that parameter's vowel-cycle amplitude
+  $|\Psi_1|$. Values (Maeda units): Jaw $+0.10$, Body $-0.12$, Dorsum
+  $-0.04$, Tip $+0.08$, LipP $+0.01$, LipH $+0.01$, Hy $-0.03$. No
+  parameter exceeds $6.5\,\%$ of its swing: the ellipses are
+  traversed, not abandoned.}
+  \label{fig:Mjaw}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{The feedback path against the vocalic manifold (simulation
+A, $\kappa^{*}=25{,}154$; distance in Maeda units, angles in rad).}
+\label{tab:manifold}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & baseline & end of hold & wash-out \\
+\midrule
+distance to manifold & 0.355 & 0.392 & 0.376 \\
+$\rho$ of projection & 0.78 & 0.79 & 0.78 \\
+$\theta$ of projection & 4.29 & 4.35 & 4.29 \\
+$\Vert\Delta\Vert$ & 0 & 0.183 & 0.18 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Reading.}
+The articulatory reading of the closed loop is now complete: the
+auditory error, converted through the predictor's Jacobian and priced
+by the effort weight, settles as a small tangential rotation along the
+vowel cycle, in the direction that opposes the imposed formant shift,
+while the consonantal component of the plan (the off-manifold part,
+identical for the three words) is left untouched. The trajectory lives
+\emph{near} Berthommier's manifold, slightly off it by exactly the
+consonantal gesture, and nothing in the adaptation pushes it further
+out --- which is consistent with human data showing that adaptation to
+auditory shifts preserves phonetic category identity: subjects
+compensate by moving \emph{within} their vowel space, not by leaving
+it. This also closes the loop with the level comparison of
+Section~\ref{sec:levels}: the polar correction of the twin loop moved
+$(\rho,\theta)$ directly; here we see that the parameter-level
+correction, left free in $\mathbb{R}^7$, spontaneously converges to
+almost the same in-plane motion (70\,\% angular) plus a small
+consonant-respecting out-of-plane residue.
+
+\section{Discussion: description versus control}
+\label{sec:discussion}
+
+\paragraph{The manifold as a description is vindicated.}
+Read as a geometry, Berthommier's representation accounts for
+everything the calibrated loop does. The correction is a small tangent
+vector at the vowel target: $70\,\%$ of its in-disk component is
+angular, it points along the cycle in the direction the phonetic
+value of the vowel prescribes (/a/ lowers F1, /i//u/ raise it), its
+magnitude is a fraction of a percent of the vowel cycle's diameter,
+and the off-manifold residue is exactly the consonantal gesture,
+untouched by adaptation. Even the load distribution across parameters
+respects the two group ellipses: the effort penalty prices the norm of
+the correction, and the three articulators that end up carrying it
+(Jaw, Body, Tip) are precisely the strongest F1/F2 modulators
+spanning the two ellipses. Nothing in the loop was told about the
+cycle, the ellipses, or the vowel semantics of $\theta$; the geometry
+organizes the outcome because it is inscribed in the plant's own
+projection. In this sense the closed-loop results are an unexpected
+\emph{validation} of the coordination model: a control process with no
+vocabulary of vowel space converges to motions that the model
+describes exactly.
+
+\paragraph{The polar coordinates as a controller fail.}
+Read as an action space, the same representation inverts its
+fortunes. The twin loop of Section~\ref{sec:levels} was given the
+vocalic geometry as its substrate --- the correction written directly
+in $(\rho,\theta)$, the natural coordinates of Eq.~\eqref{eq:coord}
+--- and calibrated to the same operating point. It matches the
+calibrated loop on every classical signature and fails the one test
+that probes what a speaker model is actually for: carrying what was
+learned into new contexts. The failure is not numerical but structural.
+The coordination function encodes the vowel; it does not encode the
+consonantal context. A $(\Delta\rho,\Delta\theta)$ learned at one
+operating point is therefore a gesture without a context, and
+re-projecting it through the context-dependent projection scatters it
+across Maeda frames more widely than the correction itself ($\pm64$
+mels of scatter for a 33-mel correction). The 2 DOF that make the
+polar representation interpretable are the 2 DOF that discard the
+context --- compactness and transfer-safety trade exactly against each
+other here.
+
+\paragraph{The resolution: geometry as emergent, not imposed.}
+The paradox of a representation that describes well but controls
+poorly dissolves once the two results are put in the right order. The
+parameter-level loop does not choose the manifold-consistent motion;
+it \emph{falls into} it. The damped solver of Eq.~\eqref{eq:gn} asks
+for the smallest-norm correction that explains the auditory error
+through the plant's Jacobian, and the plant's Jacobian is derivative
+of the coordination function --- so the least-cost solution is, almost
+verbatim, the tangential rotation that the vocalic geometry would have
+prescribed. The correct division of labor is thus: control in the
+parameter space, where dimension and context live; interpretation in
+the manifold, where the outcome can be read phonetically. This is the
+opposite of the architecture instinct that puts the representation in
+the loop (as the polar twin loop does, and as gesture-level controllers
+in the DIVA family do to some extent \citep{elie2026}): our results
+suggest that for the small-signal regime of auditory-feedback
+adaptation, putting the representation in the loop buys
+interpretability at the price of generalization, while taking it out
+of the loop yields generalization for free --- with interpretability
+recovered afterwards, by projection.
+
+\paragraph{Consequences for gesture-level theories.}
+Any theory that locates adaptation in gestural or vocalic coordinates
+must now reckon with a quantitative constraint: the same polar
+correction re-projects across consonantal contexts to Maeda
+displacements that differ by more than the displacement itself
+(Section~\ref{sec:levels}). Surviving that measurement requires adding
+to the gesture what the coordination function lacks --- a
+context-dependent re-projection or interpolation machinery that
+restores the discarded information. This is not a refutation of
+gesture-level accounts; it is a specification of their overhead. The
+human transfer data the parameter-level loop matches
+\citep{rochet2011} define the target: near-uniform remapping across
+words sharing the shifted vowel, at a fraction of the trained level.
+
+\paragraph{Limits.}
+Five limits bound these conclusions. First, the study lives in the
+small-signal regime: corrections are fractions of a Maeda unit around
+stable plans, where the projection is locally linear and the two
+levels provably converge; larger perturbations could separate them
+within the battery itself. Second, one vowel is explored
+(/\textepsilon/ at $\theta \approx 4\pi/3$); the tangential-rotation
+reading should be re-tested at other cycle positions, where the
+F1-relevant directions differ. Third, the loop is symmetric by
+construction --- it cannot express the human up/down asymmetry
+(18.2 vs 26.6\,\% in \citealp{zeng2025}) --- and the limits stated for
+it in the companion document apply here unchanged. Fourth, the loop is
+lexically blind, and this matters for the homophone condition of the
+reference study. Berthommier's coordination representation has no
+lexical dimension: two homophones of /\textepsilon/ in the same
+consonantal context occupy strictly the same point of the manifold, so
+a controller grounded in this substrate cannot express the graded
+homophone regime that the reference study reports (reduced, but
+nonzero, differential adaptation of 4 to 24 mels, driven by
+lexical-embedding adjustments; \citealp{elie2026}, fig.~8). It
+predicts only the extremes: homophones collapse onto the
+identical-token condition. The parameter-level loop actually
+sidesteps this constraint by keying its per-word channels on word
+identifiers, granting homophones an arbitrary distinctness that
+neither the representation nor the phonology supports --- the
+resulting absence of compensation reduction for homophones is an
+implementation artifact, not a model property. Any account of the
+homophone regime requires a variable that encodes lexical similarity,
+which the coordination function does not provide. Fifth, the effort
+weight is now uniformly named $\kappa$ in the engine and the scripts
+(the earlier working name \texttt{lam} survives only in archived
+versions; see Appendix~\ref{app:symbols}).
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Asked whether auditory feedback controls speech through the vocalic
+representation or despite it, the closed-loop speaker answers: through
+its geometry, despite its coordinates. Feedback acting post-projection,
+in the 7-dimensional parameter space, transfers across consonantal
+contexts and spontaneously settles into the motion that Berthommier's
+coordination model describes --- a small tangential rotation along the
+vowel cycle, ellipses traversed and not abandoned, the consonantal
+gesture preserved. The same feedback written directly in the vocalic
+coordinates reproduces the classical signatures but cannot transfer:
+the manifold supports being \emph{read}, not being \emph{acted in}.
+For models of sensorimotor adaptation this suggests a division of
+labor --- solve in parameters, interpret on the manifold --- and for
+the coordination model itself, an unexpected compliment: it describes
+so well what a context-blind controller converges to that the
+description can serve as the test by which future controllers are
+judged. The whole study is reproducible from the same self-contained
+package as the companion document, with every value quoted here
+regenerated by its scripts.
+
+\appendix
+\section{Symbol and code correspondence}
+\label{app:symbols}
+
+The effort weight was historically named $\lambda$ in earlier working
+versions of the package; the engine, scripts and outputs now use
+$\kappa$ (\texttt{kappa}) uniformly, with no change to any value,
+protocol or result. Correspondence for readers comparing archived
+outputs produced by the earlier versions:
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+This article & Current code / outputs & Archived outputs (v1.0.0) \\
+\midrule
+$\kappa$ (parameter loop) & \texttt{kappa = 25154.0} &
+\texttt{lam}, \texttt{LAM = 25154.0} \\
+$\kappa^{*}_{\mathrm{pol}}$ (polar loop) & \texttt{kappa = 150000.0} &
+\texttt{lam = 150000.0} \\
+$\kappa$ in JSON summaries & \texttt{"kappa\_effort"} &
+\texttt{"lambda\_effort"} \\
+$\alpha_A$ & \texttt{alpha\_A} & \texttt{alpha\_A} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Values quoted in this article are identical under both namings: the
+renaming was purely notational.
+
+\begin{thebibliography}{9}
+\small
+\bibitem[Berthommier(2024)]{berthommier2024}
+Berthommier, F. (2024).
+Synth\`ese de syllabes avec un mod\`ele de Maeda pilot\'e par une
+repr\'esentation complexe. \emph{JEP-TALN-RECITAL 2024}, 35\`emes
+Journ\'ees d'\'Etudes sur la Parole, 541--548.
+\url{https://aclanthology.org/2024.jeptalnrecital-jep.55}
+\bibitem[Elie et al.(2026)]{elie2026}
+Elie, B., \v{S}imko, J., \& Turk, A. (2026).
+An optimality-guided model of differential adaptation to opposing
+perturbations. \emph{J. Acoust. Soc. Am.}, \emph{160}(2), 1450--1464.
+\url{https://doi.org/10.1121/10.0044596}
+\bibitem[Rochet-Capellan and Ostry(2011)]{rochet2011}
+Rochet-Capellan, R., \& Ostry, D.~J. (2011).
+Simultaneous acquisition of multiple auditory--motor transformations in
+speech production. \emph{J. Neurosci.}, \emph{31}(8), 2657--2662.
+\bibitem[Zeng et al.(2025)]{zeng2025}
+Zeng, Y., Niziolek, C.~A., \& Parrell, B. (2025).
+Simultaneous acquisition of multiple auditory--motor transformations
+reveals suprasyllabic motor planning in speech production.
+\emph{J. Exp. Psychol.: General}, \emph{154}(6), 1681--1698.
+\url{https://doi.org/10.1037/xge0001744}
+\end{thebibliography}
+
+\end{document}

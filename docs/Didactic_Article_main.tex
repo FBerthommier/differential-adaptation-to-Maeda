@@ -382,6 +382,32 @@ common decay (about $-15$ mels) reflects the drift of the shared channel
 under the mean of the three biases---the control condition behaves
 exactly as the reference study describes.
 
+\paragraph{Homophones: an explicit limit, quantified.}
+One reference condition is deliberately absent from this battery. The
+reference study also simulates opposing perturbations applied to
+\emph{homophones} --- distinct lexical entries sharing the same
+phonemic string /b\textepsilon{}d/ (their ``behb''/``pehb''/``behp'')
+--- and finds a reduced-but-nonzero differential adaptation (4 to 24
+mels over 72 simulations, against $\approx$100 mels for distinct
+words; their fig.~8), driven by adjustments of the lexical embeddings
+while the internal sensory predictor fails to capture the articulatory
+distinction. Our loop has no mechanism for this intermediate regime:
+its only learned state is a per-word channel keyed by the word
+identifier. We quantified the consequence (simulation E5,
+\texttt{05\_homophones\_simulation.py}): three word identifiers mapped
+to the same /b\textepsilon{}d/ plan with separate channels, under
+opposed $\pm125$-mel shifts and 24 runs, yield a differential
+adaptation of $66.4 \pm 0.0$ mels in \emph{every} run ---
+indistinguishable from distinct words (67.1 mels, simulation B) and
+far outside the reference homophone range --- while a shared channel
+collapses it to 0.9 mels (condition C). The distribution is degenerate:
+the seed only controls block interleaving, and independent per-word
+channels make the loop order-invariant, so the model can produce
+neither the reduced level nor the variability of the reference
+homophone distribution. The graded homophone behavior therefore lies
+out of reach of a per-word affine predictor, and we leave it to
+architectures that carry lexical similarity explicitly.
+
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{figC_tokens.png}

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditory-feedback adaptation on timit-to-maeda — demo portal</title>
+<link rel="stylesheet" href="assets/shared.css">
+<style>
+  main { max-width: 1200px; }
+  .intro {
+    background: var(--panel);
+    border: 1px solid var(--grid);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .intro b { color: var(--text); }
+  .credits { font-size: 12.5px; color: var(--faint); line-height: 1.6; }
+  .credits code { color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="topbar"></div>
+<main>
+  <div class="intro">
+    A closed-loop speaker on the <b>timit-to-maeda</b> pipeline
+    (synthSYL plans &#8594; 7 Maeda parameters &#8594; VLAM formant physics)
+    adapts, word by word and partially, to a <b>+125-mel shift of its heard
+    F1</b>. Four standalone pages replay the study: the 45-second
+    <b>showcase</b>, the four benchmark <b>simulations</b> and their
+    calibration on the human band, the <b>level comparison</b>
+    (parameters vs polar targets) with the discriminating transfer
+    experiment, and the projection of the correction on
+    <b>Berthommier's coordination manifold</b>. Everything runs offline
+    from <code>file://</code>: data and audio are precomputed by the
+    engine, the browser only plays them back.
+  </div>
+  <div class="cards">
+    <a class="card hero" href="showcase.html">
+      <span class="badge">Featured</span>
+      <canvas id="vign-showcase" aria-hidden="true"></canvas>
+      <div class="body">
+        <h3>Showcase — the experiment in 45 seconds</h3>
+        <p>Four acts: the tract producing /b&#x025b;d/, the shift ramping to
+        +125 mels, the motor correction settling at <b>26.9%</b>, then the
+        path rotating <b>+0.05 rad toward /a/</b> on the vowel cycle.
+        Synchronized VLAM audio.</p>
+      </div>
+    </a>
+    <a class="card" href="experiment.html">
+      <canvas id="vign-experiment" aria-hidden="true"></canvas>
+      <div class="body">
+        <h3>Experiment — simulations A–D</h3>
+        <p>Protocol 30/30/90/30 at &kappa;* = 25,154: compensation
+        26.9%, differential 67.1 mels (0.73&sigma; of Zeng 2025), control
+        0.9 mels, auditory range 0&#8594;37.8%. Calibration sweep and gap
+        score 158.9 &#8594; 27.5.</p>
+      </div>
+    </a>
+    <a class="card" href="levels.html">
+      <canvas id="vign-levels" aria-hidden="true"></canvas>
+      <div class="body">
+        <h3>Levels — where feedback acts</h3>
+        <p>7-DOF (parameters) vs 2-DOF (polar target): identical classical
+        signatures, but transfer to untrained words separates them —
+        SD 2.1 vs 33.0 mels. The battery is level-blind;
+        generalization is not.</p>
+      </div>
+    </a>
+    <a class="card" href="manifold.html">
+      <canvas id="vign-manifold" aria-hidden="true"></canvas>
+      <div class="body">
+        <h3>Manifold — where the correction travels</h3>
+        <p>Every produced vector projected on Berthommier's coordination
+        disk: tangential rotation along the vowel cycle, &rho; frozen at
+        0.79, no parameter beyond ~8% of its cycle amplitude. The ellipses
+        are traversed, not abandoned.</p>
+      </div>
+    </a>
+    <a class="card" href="https://github.com/FBerthommier/timit-to-maeda" target="_blank" rel="noopener">
+      <canvas id="vign-tract" aria-hidden="true"></canvas>
+      <div class="body">
+        <h3>Plant — timit-to-maeda (GitHub)</h3>
+        <p>The real articulatory&#8211;acoustic chain used as the physical
+        world: synthSYL gestural plans, the Maeda model, and the VLAM
+        transmission-line synthesizer (MIT license). The demos consume it
+        read-only.</p>
+      </div>
+    </a>
+    <a class="card" href="README.md">
+      <div class="body" style="margin-top: 14px;">
+        <h3>README — how to open, data provenance</h3>
+        <p>Opening instructions (<code>file://</code> by double-click),
+        the generator (<code>demos/generate_assets.py</code>), the
+        audio-to-perturbation mapping, and the value-by-value comparison
+        with the two reference articles.</p>
+      </div>
+    </a>
+  </div>
+</main>
+<footer id="pagefooter"></footer>
+
+<script src="assets/data_tract.js"></script>
+<script src="assets/data_manifold.js"></script>
+<script src="assets/data_experiment.js"></script>
+<script src="assets/data_levels.js"></script>
+<script src="assets/shared.js"></script>
+<script>
+"use strict";
+(function () {
+  const C = DM.COLORS;
+  DM.header("index.html", "demo portal");
+  DM.footer();
+
+  // ---------- vignette: sagittal tract (hero) ----------
+  function drawTract(canvas, frame) {
+    const st = DM.fitCanvas(canvas);
+    const ctx = st.ctx;
+    DM.clear(ctx, st.w, st.h);
+    const xr = [-1.6, 8.6], yr = [-7.6, 2.6];
+    const s = Math.min(st.w / (xr[1] - xr[0]), st.h / (yr[1] - yr[0]));
+    const ox = (st.w - (xr[1] - xr[0]) * s) / 2 - xr[0] * s;
+    const oy = (st.h - (yr[1] - yr[0]) * s) / 2 + yr[1] * s;
+    const X = (x) => ox + x * s, Y = (y) => oy - y * s;
+    ctx.beginPath();
+    frame.outer.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])));
+    for (let i = frame.inner.length - 1; i >= 0; i--) {
+      const p = frame.inner[i];
+      ctx.lineTo(X(p[0]), Y(p[1]));
+    }
+    ctx.closePath();
+    ctx.fillStyle = "#1d2736";
+    ctx.fill();
+    const stroke = (pts, w, col) => {
+      ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])));
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = "round"; ctx.stroke();
+    };
+    stroke(frame.outer, 1.8, "#44546e");
+    stroke(frame.inner, 2.2, C.cyan);
+  }
+
+  const heroCanvas = document.getElementById("vign-showcase");
+  const frames = window.DATA.tract.bedBaseline.frames;
+  let heroT = 0;
+  let lastTs = 0;
+  function heroLoop(ts) {
+    if (!lastTs) lastTs = ts;
+    heroT += (ts - lastTs) / 1000;
+    lastTs = ts;
+    const wf = (heroT / 1.7 * frames.length) % frames.length;
+    drawTract(heroCanvas, frames[Math.floor(wf)]);
+    requestAnimationFrame(heroLoop);
+  }
+  // first frame synchronous (visible even if rAF is suspended), then loop
+  drawTract(heroCanvas, frames[0]);
+  if (!DM.reducedMotion) requestAnimationFrame(heroLoop);
+
+  // ---------- vignette: delta-F1 trace ----------
+  (function () {
+    const canvas = document.getElementById("vign-experiment");
+    const st = DM.fitCanvas(canvas);
+    const ctx = st.ctx;
+    DM.clear(ctx, st.w, st.h);
+    const E = window.DATA.experiment;
+    const box = { x: 30, y: 12, w: st.w - 38, h: st.h - 28 };
+    const NT = E.simA.trials.t.length;
+    const yr = [-70, 145];
+    const mx = (x) => box.x + (x - 1) / (NT - 1) * box.w;
+    const my = (y) => box.y + (1 - (y - yr[0]) / (yr[1] - yr[0])) * box.h;
+    DM.band(ctx, mx, my, 30.5, 60, yr[0], yr[1], C.grid2, 0.5);
+    DM.band(ctx, mx, my, 150.5, 180, yr[0], yr[1], C.grid2, 0.5);
+    const heard = E.simA.trials.heard.map((v, i) => [i + 1, v]);
+    const prod = E.simA.trials.prod.map((v, i) => [i + 1, v]);
+    DM.line(ctx, heard, mx, my, { color: C.orange, width: 1, alpha: 0.4 });
+    DM.line(ctx, prod, mx, my, { color: C.blue, width: 1.6 });
+    DM.text(ctx, "\u0394F1 per trial", box.x + 4, box.y + 10, { size: 10, color: C.muted });
+  })();
+
+  // ---------- vignette: two levels, two scatter patterns ----------
+  (function () {
+    const canvas = document.getElementById("vign-levels");
+    const st = DM.fitCanvas(canvas);
+    const ctx = st.ctx;
+    DM.clear(ctx, st.w, st.h);
+    const L = window.DATA.levels;
+    const box = { x: 26, y: 18, w: st.w - 32, h: st.h - 34 };
+    const yr = [-78, 26];
+    const groups = L.e4.words.length;
+    const gw = box.w / groups;
+    const bw = Math.min(24, gw * 0.2);
+    const my = (y) => box.y + (1 - (y - yr[0]) / (yr[1] - yr[0])) * box.h;
+    [L.e4.param.vals, L.e4.polar.vals].forEach(function (vals, li) {
+      const col = li ? C.orange : C.blue;
+      vals.forEach(function (v, gi) {
+        const x = box.x + gi * gw + gw / 2 + (li ? 14 : -14);
+        const y1 = my(v), y0 = my(0);
+        ctx.fillStyle = col;
+        ctx.fillRect(x - bw / 2, Math.min(y0, y1), bw, Math.abs(y1 - y0));
+      });
+    });
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = C.muted;
+    ctx.beginPath(); ctx.moveTo(box.x, my(-33.6)); ctx.lineTo(box.x + box.w, my(-33.6)); ctx.stroke();
+    ctx.restore();
+    DM.text(ctx, "trained", box.x + box.w - 4, my(-33.6) - 4, { size: 9.5, align: "right", color: C.muted });
+    DM.text(ctx, "\u25a0 7 DOF   \u25a0 2 DOF", box.x + 2, box.y + 10, { size: 10, color: C.muted });
+  })();
+
+  // ---------- vignette: manifold disk ----------
+  (function () {
+    const canvas = document.getElementById("vign-manifold");
+    const st = DM.fitCanvas(canvas);
+    const ctx = st.ctx;
+    DM.clear(ctx, st.w, st.h);
+    const M = window.DATA.manifold;
+    const R = Math.min(st.w, st.h) * 0.42;
+    const cx = st.w / 2, cy = st.h / 2;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.strokeStyle = C.muted; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.strokeStyle = C.grid;
+    for (let k = 0; k < 6; k++) {
+      const th = k * Math.PI / 3;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + R * Math.cos(th), cy - R * Math.sin(th)); ctx.stroke();
+    }
+    M.cycle.vowels.forEach(v => {
+      const x = cx + 1.1 * R * Math.cos(v.theta);
+      const y = cy - 1.1 * R * Math.sin(v.theta);
+      DM.text(ctx, "/" + v.v + "/", x, y, { size: 10, align: "center", color: C.faint });
+    });
+    ctx.beginPath();
+    M.pathA.forEach(function (p, i) {
+      const x = cx + p.rho * R * Math.cos(p.theta);
+      const y = cy - p.rho * R * Math.sin(p.theta);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.strokeStyle = C.magenta; ctx.lineWidth = 1.8; ctx.stroke();
+  })();
+
+  // ---------- vignette: neutral tract ----------
+  (function () {
+    const canvas = document.getElementById("vign-tract");
+    const neutral = window.DATA.tract.statics.find(s => s.id === "neutral");
+    if (neutral) drawTract(canvas, neutral);
+  })();
+
+  window.addEventListener("resize", function () {
+    drawTract(heroCanvas, frames[Math.floor((heroT / 1.7 * frames.length) % frames.length)]);
+  });
+})();
+</script>
+</body>
+</html>

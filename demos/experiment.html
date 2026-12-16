@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experiment — the four benchmark simulations (A–D)</title>
+<link rel="stylesheet" href="assets/shared.css">
+<style>
+  html, body { height: 100%; }
+  main { max-width: 1500px; }
+  .simbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .audiobtn { text-align: left; }
+</style>
+</head>
+<body>
+<div id="topbar"></div>
+<main>
+  <div class="simbtns" id="simbtns" role="group" aria-label="Choose simulation"></div>
+  <div class="row grow">
+    <section class="panel col grow" style="flex: 1.6">
+      <h2 id="chartTitle">Simulation</h2>
+      <canvas id="chart" class="plot"></canvas>
+    </section>
+    <div style="display: flex; flex-direction: column; gap: 12px; flex: 0.9; min-width: 380px;">
+      <section class="panel col" style="flex: 1.15">
+        <h2>Calibration of the effort weight &kappa;</h2>
+        <canvas id="calib" class="plot" style="flex: 0.9; min-height: 130px;"></canvas>
+        <div id="scorebox" style="margin-top: 8px; overflow: auto;"></div>
+      </section>
+      <section class="panel" id="protoBox">
+        <h2>Protocol &amp; audio</h2>
+        <div id="proto" class="caption" style="margin-bottom: 8px;"></div>
+        <div id="audiobox" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+      </section>
+    </div>
+  </div>
+  <div id="controls"></div>
+  <div class="caption" id="caption"></div>
+</main>
+<footer id="pagefooter"></footer>
+
+<script src="assets/data_experiment.js"></script>
+<script src="assets/shared.js"></script>
+<script>
+"use strict";
+(function () {
+  const E = window.DATA.experiment;
+  const C = DM.COLORS;
+  DM.header("experiment.html", "the four benchmark simulations \u00b7 \u03ba* = 25,154");
+  DM.footer();
+
+  const PH = E.meta.phaseBounds;              // [30, 60, 150, 180]
+  const NT = E.simA.trials.t.length;
+  const DUR = 20;
+
+  const protoEl = document.getElementById("proto");
+  protoEl.innerHTML =
+    "<b>" + E.meta.protocol + " trials</b> \u00b7 max shift <b>&plusmn;125 mels on F1</b> \u00b7 " +
+    "words /b\u025bd g\u025bd d\u025bd/ (shared vowel /\u025b/) \u00b7 effort weight \u03ba* = 25,154 " +
+    "calibrated on the human 25\u201330% compensation band.<br>" +
+    "<span style='color:" + C.grid2 + "'>&#9646;</span> ramp (31\u201360) and washout (151\u2013180) shaded.";
+
+  // ---------------- audio buttons ----------------
+  const audiobox = document.getElementById("audiobox");
+  const CLIPS = [
+    ["baseline /b\u025bd/", "assets/audio_bed_baseline.wav"],
+    ["heard at hold (+125 mels)", "assets/audio_bed_heard.wav"],
+    ["produced at hold", "assets/audio_bed_hold.wav"],
+    ["ba di gu \u00b7 baseline", "assets/audio_badigu_baseline.wav"],
+    ["ba di gu \u00b7 ramp", "assets/audio_badigu_ramp.wav"],
+    ["ba di gu \u00b7 hold", "assets/audio_badigu_hold.wav"],
+    ["ba di gu \u00b7 washout", "assets/audio_badigu_washout.wav"],
+  ];
+  CLIPS.forEach(cd => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chipbtn audiobtn";
+    b.innerHTML = "&#9654; " + cd[0];
+    b.setAttribute("aria-label", "Play audio: " + cd[0]);
+    let playing = false;
+    b.addEventListener("click", function () {
+      DM.audio.stopAll();
+      if (playing) { playing = false; b.innerHTML = "&#9654; " + cd[0]; return; }
+      const a = DM.audio.get(cd[1], cd[1]);
+      a.currentTime = 0;
+      a.play().then(function () {
+        playing = true; b.innerHTML = "&#10074;&#10074; " + cd[0];
+      }).catch(function () {});
+      a.onended = function () { playing = false; b.innerHTML = "&#9654; " + cd[0]; };
+    });
+    audiobox.appendChild(b);
+  });
+
+  // ---------------- simulation definitions ----------------
+  function wordSeries(wordsBox, colorByWord) {
+    return Object.keys(wordsBox).map(function (w, i) {
+      return {
+        label: w + " (bias " + (wordsBox[w].bias > 0 ? "+" + wordsBox[w].bias.toFixed(0) :
+          wordsBox[w].bias < 0 ? "\u2212" + (-wordsBox[w].bias).toFixed(0) : "0") + " mels)",
+        color: colorByWord[i],
+        data: wordsBox[w].prod,
+      };
+    });
+  }
+
+  const SIMS = {
+    A: {
+      title: "Simulation A \u2014 unidirectional +125 mels on /b\u025bd/ (\u03ba* = 25,154)",
+      yr: [-70, 145],
+      series: [
+        { label: "produced \u0394F1", color: C.blue, data: E.simA.trials.prod, w: 2.2 },
+        { label: "heard feedback (shifted)", color: C.orange, data: E.simA.trials.heard, w: 1.1, alpha: 0.45 },
+        { label: "internal prediction", color: C.violet, data: E.simA.trials.pred, w: 1.1, dash: [5, 4] },
+      ],
+      caption: "<span class='lg'><span class='dot' style='background:" + C.blue + "'></span>produced \u0394F1 (mels, relative to the word's baseline)</span>" +
+        "<span class='lg'><span class='dot' style='background:" + C.orange + "'></span>heard (biased) feedback</span>" +
+        "<span class='lg'><span class='dot' style='background:" + C.violet + "'></span>internal prediction \u00e2</span>" +
+        "Partial compensation: end-of-hold <b id='v-hold'></b> mels (<b id='v-comp'></b>% \u00b7 human band 25\u201330%), " +
+        "after-effect <b id='v-wash'></b> mels. The channel absorbs the bias, the effort weight \u03ba brakes the correction.",
+    },
+    B: {
+      title: "Simulation B \u2014 opposing shifts, 3 words (\u00b1125 / 0 mels), interleaved",
+      yr: [-52, 52],
+      series: wordSeries(E.simB.words, [C.blue, C.orange, "#8a97a8"]),
+      marks: Object.keys(E.simB.words).map(function (w) {
+        return { trial: PH[2] - 5, y: E.simB.words[w].dF1Hold, color: wordSeries(E.simB.words, [C.blue, C.orange, "#8a97a8"])[Object.keys(E.simB.words).indexOf(w)].color };
+      }),
+      caption: "<span class='lg'><span class='dot' style='background:" + C.blue + "'></span>/b\u025bd/ shifted up +125 mels</span>" +
+        "<span class='lg'><span class='dot' style='background:" + C.orange + "'></span>/g\u025bd/ shifted down \u2212125 mels</span>" +
+        "<span class='lg'><span class='dot' style='background:#8a97a8'></span>/d\u025bd/ unshifted (stays at 0)</span>" +
+        "Differential adaptation <b>" + Math.abs(E.simB.differential).toFixed(1) + " mels</b> " +
+        "\u2014 inside the human interval 62.17 \u00b1 6.77 mels (Zeng et al. 2025, 0.73\u03c3). Per-word channels make learning word-specific.",
+    },
+    C: {
+      title: "Simulation C \u2014 control: 3 identical tokens of /b\u025bd/, shared channel",
+      yr: [-10, 10],
+      series: wordSeries(E.simC.words, [C.blue, C.orange, "#8a97a8"]),
+      caption: "<span class='lg'><span class='dot' style='background:" + C.blue + "'></span>token #1 (+125 mels)</span>" +
+        "<span class='lg'><span class='dot' style='background:" + C.orange + "'></span>token #2 (\u2212125 mels)</span>" +
+        "<span class='lg'><span class='dot' style='background:#8a97a8'></span>token #3 (0 mel)</span>" +
+        "Identical tokens cannot be told apart: opposite biases average to zero in the shared channel \u2014 " +
+        "residual differential <b>" + Math.abs(E.simC.differential).toFixed(1) + " mels</b> (target \u2248 0). " +
+        "<b>Homophones are an explicit limit</b> (companion article, \u00a7 'Homophones: an explicit limit, " +
+        "quantified'): the reference study simulates distinct lexical entries sharing the same /b\u025bd/ string " +
+        "and finds a reduced-but-nonzero differential (4\u201324 mels across 72 runs). This loop has no lexical " +
+        "similarity variable: with separate channels keyed by word identifiers it gives 66.4 \u00b1 0.0 mels for " +
+        "three homophone IDs (article's simulation E5) \u2014 indistinguishable from distinct words \u2014 and with a " +
+        "shared channel it collapses to the 0.9 mels shown here. Only the two extremes are reachable.",
+    },
+    D: {
+      title: "Simulation D \u2014 compensation vs relative auditory weight \u03b1_A",
+      kind: "D",
+      caption: "<span class='lg'><span class='dot' style='background:" + C.green + "'></span>human band 25\u201330%</span>" +
+        "Compensation grows monotonically with the auditory weight: <b>0 \u2192 37.8%</b> across \u03b1_A \u2208 [0, 1]; " +
+        "the default \u03b1_A = 0.7 lands inside the human band. \u03ba alone plays the brake a somatosensory branch would play.",
+    },
+  };
+
+  // ---------------- UI state ----------------
+  let current = "A";
+  const chart = document.getElementById("chart");
+  const chartTitle = document.getElementById("chartTitle");
+  const caption = document.getElementById("caption");
+  const calibCanvas = document.getElementById("calib");
+
+  // simulation selector
+  const simbtns = document.getElementById("simbtns");
+  const btns = {};
+  [["A", "A \u00b7 unidirectional"], ["B", "B \u00b7 opposing shifts"],
+   ["C", "C \u00b7 identical tokens"], ["D", "D \u00b7 auditory weight"]].forEach(function (sd) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chipbtn";
+    b.textContent = sd[1];
+    b.setAttribute("aria-pressed", sd[0] === "A" ? "true" : "false");
+    b.addEventListener("click", function () { select(sd[0]); });
+    simbtns.appendChild(b);
+    btns[sd[0]] = b;
+  });
+
+  const player = new DM.Player({ duration: DUR, loop: false });
+  DM.attachControls(document.getElementById("controls"), player, {});
+
+  function select(key) {
+    current = key;
+    Object.keys(btns).forEach(function (k) {
+      btns[k].setAttribute("aria-pressed", k === key ? "true" : "false");
+    });
+    player.seekFrac(0);
+    if (!player.playing && !DM.reducedMotion) player.play();
+    renderStatic();
+  }
+
+  function renderStatic() {
+    const S = SIMS[current];
+    chartTitle.textContent = S.title;
+    caption.innerHTML = S.caption;
+    if (current === "A") {
+      document.getElementById("v-hold").textContent = E.simA.stats.dF1Hold.toFixed(1);
+      document.getElementById("v-comp").textContent = E.simA.stats.compPct.toFixed(1);
+      document.getElementById("v-wash").textContent = E.simA.stats.dF1Wash.toFixed(1);
+    }
+  }
+
+  // ---------------- main chart ----------------
+  function render(frac, t) {
+    const st = DM.fitCanvas(chart);
+    const ctx = st.ctx;
+    DM.clear(ctx, st.w, st.h);
+    const S = SIMS[current];
+    const box = { x: 52, y: 18, w: st.w - 70, h: st.h - 56 };
+
+    if (S.kind === "D") { renderD(ctx, box, frac); return; }
+
+    const yr = S.yr;
+    const mx = (x) => box.x + (x - 1) / (NT - 1) * box.w;
+    const my = (y) => box.y + (1 - (y - yr[0]) / (yr[1] - yr[0])) * box.h;
+    DM.axes(ctx, box, [1, NT], yr, {
+      xTicks: 6, yTicks: 4, xLabel: "trial",
+      yFmt: (v) => DM.fmtSigned(v, 0),
+    });
+    // ramp + washout bands
+    DM.band(ctx, mx, my, 30.5, 60, yr[0], yr[1], C.grid2, 0.45);
+    DM.band(ctx, mx, my, 150.5, 180, yr[0], yr[1], C.grid2, 0.45);
+    DM.text(ctx, "ramp", mx(45), box.y + 12, { size: 10.5, align: "center", color: C.faint });
+    DM.text(ctx, "wash-out", mx(165), box.y + 12, { size: 10.5, align: "center", color: C.faint });
+    // zero line
+    ctx.save();
+    ctx.strokeStyle = C.faint; ctx.lineWidth = 1; ctx.globalAlpha = 0.5;
+    ctx.beginPath(); ctx.moveTo(box.x, my(0)); ctx.lineTo(box.x + box.w, my(0)); ctx.stroke();
+    ctx.restore();
+
+    // traced series
+    const upto = Math.max(2, frac * NT);
+    S.series.forEach(function (ser) {
+      const pts = [];
+      for (let i = 0; i < Math.floor(upto); i++) pts.push([i + 1, ser.data[i]]);
+      DM.line(ctx, pts, mx, my, {
+        color: ser.color, width: ser.w || 1.6,
+        alpha: ser.alpha === undefined ? 1 : ser.alpha, dash: ser.dash,
+      });
+      // leading dot
+      if (Math.floor(upto) > 0) {
+        const i = Math.min(NT - 1, Math.floor(upto) - 1);
+        DM.dot(ctx, mx(i + 1), my(ser.data[i]), 3.5, ser.color);
+      }
+    });
+
+    // phase annotations, fading in once the trace passes them
+    if (current === "A") {
+      if (upto > PH[2] - 6) {
+        const a = Math.min(1, (upto - (PH[2] - 6)) / 6);
+        ctx.save(); ctx.globalAlpha = a;
+        DM.text(ctx, "hold: " + E.simA.stats.dF1Hold.toFixed(1) + " mels \u00b7 " +
+          E.simA.stats.compPct.toFixed(1) + "%",
+          mx(PH[2]) - 6, my(E.simA.stats.dF1Hold) - 12,
+          { size: 12, align: "right", color: C.blue, mono: true, weight: "600" });
+        DM.text(ctx, "heard stays at " + DM.fmtSigned(E.simA.stats.heardHold, 0) + " mels",
+          mx(PH[2]) - 6, my(E.simA.stats.heardHold) - 10,
+          { size: 11, align: "right", color: C.orange });
+        ctx.restore();
+      }
+      if (upto > PH[3] - 4) {
+        const a = Math.min(1, (upto - (PH[3] - 4)) / 4);
+        ctx.save(); ctx.globalAlpha = a;
+        DM.text(ctx, "after-effect " + DM.fmtSigned(E.simA.stats.dF1Wash, 1) + " mels",
+          mx(PH[3]) + 8, my(E.simA.stats.dF1Wash) + 16, { size: 11, color: C.blue });
+        ctx.restore();
+      }
+    }
+    if (current === "B" && upto > PH[2] - 6) {
+      const ws = E.simB.words;
+      const b = ws["b\u025bd"].dF1Hold, g = ws["g\u025bd"].dF1Hold;
+      ctx.save();
+      ctx.strokeStyle = C.green; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(mx(PH[2] + 12), my(b)); ctx.lineTo(mx(PH[2] + 12), my(g));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      DM.text(ctx, "differential " + Math.abs(E.simB.differential).toFixed(1) + " mels",
+        mx(PH[2] + 14), my((b + g) / 2) + 4, { size: 11.5, color: C.green, weight: "600" });
+      ctx.restore();
+    }
+    if (current === "C" && upto > PH[2] - 6) {
+      DM.text(ctx, "residual differential " + Math.abs(E.simC.differential).toFixed(1) + " mels",
+        mx(60), my(7), { size: 11.5, color: C.green, weight: "600" });
+    }
+    // live readout chip drawn on canvas
+    const i = Math.min(NT - 1, Math.floor(upto) - 1);
+    if (i >= 0 && current !== "D") {
+      const vals = S.series.map(s => s.data[i].toFixed(1));
+      DM.text(ctx, "trial " + (i + 1) + " \u00b7 " +
+        S.series.map((s, k) => vals[k]).join(" / ") + " mels",
+        box.x + 8, box.y + 14, { size: 11.5, color: C.muted, mono: true });
+    }
+  }
+
+  function renderD(ctx, box, frac) {
+    const alphas = E.simD.alphas;
+    const yr = [-5, 45];
+    const mx = (a) => box.x + a / 1.0 * box.w;
+    const my = (y) => box.y + (1 - (y - yr[0]) / (yr[1] - yr[0])) * box.h;
+    DM.axes(ctx, box, [0, 1], yr, {
+      xTicks: 4, yTicks: 4,
+      xFmt: (v) => v.toFixed(2), yFmt: (v) => v.toFixed(0),
+      xLabel: "relative auditory weight \u03b1_A / (\u03b1_A + \u03b1_S)",
+    });
+    // human band
+    ctx.save();
+    ctx.fillStyle = "rgba(62,207,142,0.16)";
+    ctx.fillRect(box.x, my(30), box.w, my(25) - my(30));
+    ctx.restore();
+    DM.text(ctx, "human band 25\u201330%", box.x + 8, my(31.5), { size: 11, color: C.green });
+    // swept curve
+    const upto = Math.max(1, frac * alphas.length + 0.0001);
+    const pts = [];
+    for (let i = 0; i < Math.floor(upto) && i < alphas.length; i++) {
+      pts.push([alphas[i], E.simD.compPct[i]]);
+    }
+    ctx.save();
+    ctx.strokeStyle = C.cyan; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(mx(p[0]), my(p[1])) : ctx.moveTo(mx(p[0]), my(p[1])));
+    ctx.stroke();
+    ctx.restore();
+    pts.forEach(p => {
+      DM.dot(ctx, mx(p[0]), my(p[1]), 4.5, C.cyan);
+      DM.text(ctx, p[1].toFixed(1) + "%", mx(p[0]) + 8, my(p[1]) - 8,
+        { size: 11, color: C.cyan, mono: true });
+    });
+    DM.text(ctx, "\u03b1_A = 0.7 (default) \u2192 26.0%", mx(0.5), my(8),
+      { size: 11.5, color: C.muted });
+  }
+
+  // ---------------- calibration panel ----------------
+  function renderCalib() {
+    const st = DM.fitCanvas(calibCanvas);
+    const ctx = st.ctx;
+    DM.clear(ctx, st.w, st.h);
+    const box = { x: 52, y: 12, w: st.w - 66, h: st.h - 40 };
+    const sweep = E.calibration.sweep;
+    if (!sweep.length) return;
+    const xs = sweep.map(p => p.kappa);
+    const xr = [7500, 34000];
+    const yr = [0, 50];
+    const lx = (k) => Math.log10(k);
+    const mx = (k) => box.x + (lx(k) - lx(xr[0])) / (lx(xr[1]) - lx(xr[0])) * box.w;
+    const my = (y) => box.y + (1 - (y - yr[0]) / (yr[1] - yr[0])) * box.h;
+    DM.axes(ctx, box, xr, yr, {
+      xTicks: 3, yTicks: 5, fontSize: 10,
+      xFmt: (v) => (v / 1000).toFixed(0) + "k",
+      xLabel: "\u03ba (log scale)",
+    });
+    // human band
+    ctx.save();
+    ctx.fillStyle = "rgba(62,207,142,0.16)";
+    ctx.fillRect(box.x, my(30), box.w, my(25) - my(30));
+    ctx.restore();
+    DM.text(ctx, "human 25\u201330%", box.x + box.w - 6, my(31.2), { size: 10.5, align: "right", color: C.green });
+    // sweep
+    ctx.save();
+    ctx.strokeStyle = C.violet; ctx.lineWidth = 2;
+    ctx.beginPath();
+    sweep.forEach((p, i) => i ? ctx.lineTo(mx(p.kappa), my(p.compPct)) : ctx.moveTo(mx(p.kappa), my(p.compPct)));
+    ctx.stroke();
+    ctx.restore();
+    sweep.forEach(p => DM.dot(ctx, mx(p.kappa), my(p.compPct), 3, C.violet));
+    // retained kappa star
+    const kx = mx(E.calibration.kappaRetained), ky = my(E.calibration.compPctRetained);
+    ctx.save();
+    ctx.strokeStyle = C.green; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const ang = -Math.PI / 2 + i * Math.PI / 5;
+      const r = i % 2 ? 3 : 8;
+      const px = kx + r * Math.cos(ang), py = ky + r * Math.sin(ang);
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.closePath(); ctx.stroke();
+    ctx.restore();
+    DM.text(ctx, "\u03ba* = 25,154 \u2192 " + E.calibration.compPctRetained.toFixed(1) + "%",
+      kx - 10, ky - 12, { size: 11, align: "right", color: C.green, weight: "600" });
+  }
+
+  // ---------------- score table ----------------
+  const scorebox = document.getElementById("scorebox");
+  (function buildScore() {
+    const S = E.score;
+    const rows = [
+      ["A \u00b7 compensation", "25\u201330% (Zeng: 18.2 / 26.6%)",
+        S.before.A.toFixed(1) + " %", S.after.A.toFixed(1) + " %", S.human.A],
+      ["B \u00b7 differential", "62.17 \u00b1 6.77 mels",
+        S.before.B.toFixed(1) + " mels (6.8\u03c3)", S.after.B.toFixed(1) + " mels (0.73\u03c3)", S.human.B],
+      ["C \u00b7 identical tokens", "\u2248 0 mel",
+        S.before.C.toFixed(1) + " mels", S.after.C.toFixed(1) + " mels", S.human.C],
+      ["D \u00b7 auditory range", "0 \u2192 \u224830%",
+        "0 \u2192 " + S.before.D.toFixed(1) + " %", "0 \u2192 " + S.after.D.toFixed(1) + " %", S.human.D],
+    ];
+    let html = "<table class='data'><thead><tr><th>Signature</th><th>Human measurement</th>" +
+      "<th>\u03ba = 8,000</th><th>\u03ba* = 25,154</th></tr></thead><tbody>";
+    rows.forEach(r => {
+      html += "<tr><td>" + r[0] + "</td><td style='color:var(--muted)'>" + r[1] + "</td>" +
+        "<td class='bad'>" + r[2] + "</td><td class='good'>" + r[3] + "</td></tr>";
+    });
+    html += "<tr class='total'><td>Gap score (lower = closer)</td><td>\u2014</td>" +
+      "<td class='bad'>" + S.before.score.toFixed(1) + "</td>" +
+      "<td class='good'>" + S.after.score.toFixed(1) + "</td></tr>";
+    html += "</tbody></table>";
+    html += "<div class='caption' style='margin-top:6px'>Reference theory's reported values " +
+      "(Optimality Predictor, JASA 160) score " + S.referenceTheory.score.toFixed(1) +
+      " on the same scale. One number changed: \u03ba.</div>";
+    scorebox.innerHTML = html;
+  })();
+
+  // ---------------- boot ----------------
+  player.render = render;
+  window.addEventListener("resize", function () { renderCalib(); render(0, player.t); });
+  select("A");
+  renderCalib();
+  player.render(0, 0);
+  if (!DM.reducedMotion) player.play();
+  else player.render(0.0, 0);
+  // exposed for deep-linking and automated tests
+  window.__DEMO__ = { player: player };
+})();
+</script>
+</body>
+</html>

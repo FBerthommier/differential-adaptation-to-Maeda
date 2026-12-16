@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manifold — the feedback path on Berthommier's coordination model</title>
+<link rel="stylesheet" href="assets/shared.css">
+<style>
+  html, body { height: 100%; }
+  main { max-width: 1500px; }
+  .lvlbtns { display: flex; gap: 8px; align-items: center; }
+  .lvlbtns .note { color: var(--faint); font-size: 12px; }
+  #summarytable td b { color: var(--magenta); }
+</style>
+</head>
+<body>
+<div id="topbar"></div>
+<main>
+  <div class="row" style="flex: 1.6; min-height: 0;">
+    <section class="panel col grow" style="flex: 1.1">
+      <h2>Coordination plane (rho, theta)
+        <span class="tag">P_i &minus; &Omega;_i = &rho;&middot;&Psi;1_i&middot;cos(&Psi;2_i &minus; &theta;)</span></h2>
+      <canvas id="disk" class="plot"></canvas>
+    </section>
+    <div style="display: flex; flex-direction: column; gap: 12px; flex: 1;">
+      <section class="panel col" style="flex: 1;">
+        <h2>Correction per parameter <span class="tag" id="gaugeTag">% of &Psi;1_i (vowel-cycle amplitude)</span></h2>
+        <div id="gaugebox" class="gaugebox"></div>
+      </section>
+      <section class="panel col" style="flex: 0.85;">
+        <h2>Summary (simulation <span id="simName">A</span>)</h2>
+        <div id="summarytable"></div>
+      </section>
+    </div>
+  </div>
+  <div class="row" style="flex: 1; min-height: 0;">
+    <section class="panel col grow">
+      <h2>Distance to the manifold (Maeda units) <span class="tag">the consonantal offset, untouched by adaptation</span></h2>
+      <canvas id="dist" class="plot"></canvas>
+    </section>
+    <section class="panel col grow">
+      <h2>Radial coordinate &rho; <span class="tag">frozen far from the cardinal periphery</span></h2>
+      <canvas id="rho" class="plot"></canvas>
+    </section>
+    <section class="panel col grow">
+      <h2>Angle &theta; <span class="tag" id="thetaTag">tangential rotation toward /a/</span></h2>
+      <canvas id="theta" class="plot"></canvas>
+    </section>
+  </div>
+  <div class="lvlbtns" id="lvlbtns" role="group" aria-label="Choose simulation"></div>
+  <div id="controls"></div>
+  <div class="caption" id="caption"></div>
+</main>
+<footer id="pagefooter"></footer>
+
+<script src="assets/data_experiment.js"></script>
+<script src="assets/data_manifold.js"></script>
+<script src="assets/shared.js"></script>
+<script>
+"use strict";
+(function () {
+  const E = window.DATA.experiment;
+  const M = window.DATA.manifold;
+  const C = DM.COLORS;
+  DM.header("manifold.html", "where the correction travels");
+  DM.footer();
+
+  const PH = E.meta.phaseBounds;
+  const pathA = M.pathA;
+  const NT = pathA.length;
+  const CYCLE = M.cycle;
+  const ELL = M.ellipses;
+  const STATS = M.stats;
+  const DUR = 20;
+
+  // A/B switch: B mirrors the path toward /i//u/ (sign-reversed
+  // correction of /gɛd/, from the engine's simulation B logs)
+  let current = "A";
+
+  // ---------------- disk ----------------
+  const disk = document.getElementById("disk");
+
+  function drawDisk(frac) {
+    const st = DM.fitCanvas(disk);
+    const ctx = st.ctx;
+    DM.clear(ctx, st.w, st.h);
+    // the disk stays in the left portion of the canvas; the two ellipse
+    // insets occupy the right column and must never be overlapped
+    const insetsW = Math.min(215, st.w * 0.30);
+    const availW = st.w - insetsW - 30;
+    const R = Math.min(availW, st.h) * 0.42;
+    const cx = (st.w - insetsW - 10) / 2, cy = st.h / 2;
+    const P = (rho, theta) =>
+      [cx + rho * R * Math.cos(theta), cy - rho * R * Math.sin(theta)];
+    // spokes + unit circle
+    ctx.strokeStyle = C.grid;
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 6; k++) {
+      const th = k * Math.PI / 3;
+      const q = P(1, th);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(q[0], q[1]); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(20,27,38,0.55)"; ctx.fill();
+    ctx.strokeStyle = C.muted; ctx.lineWidth = 1.8; ctx.stroke();
+    // inner gridline rho = 0.5
+    ctx.save();
+    ctx.setLineDash([3, 5]);
+    ctx.strokeStyle = C.grid;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    // hyoid axis annotation (below the disk): Hy oscillates on its own axis
+    DM.text(ctx, "hyoid axis: Hy \u2208 [\u22122, +2]", cx, st.h - 8,
+      { size: 10.5, align: "center", color: C.faint });
+    // vowel labels
+    CYCLE.vowels.forEach(v => {
+      const q = P(1.08, v.theta);
+      let col = C.muted;
+      if (v.v === "a") col = C.orange;
+      else if (v.v === "i" || v.v === "u") col = C.blue;
+      else if (v.v === "E") col = C.green;
+      DM.text(ctx, "/" + v.v + "/", q[0], q[1], { size: 13, align: "center", color: col, weight: "600" });
+    });
+    DM.text(ctx, "\u03a9", cx - 11, cy + 13, { size: 11.5, color: C.faint });
+    // feedback path
+    const upto = Math.max(2, Math.round(frac * NT));
+    const path = current === "A" ? pathA : pathBAnim();
+    ctx.beginPath();
+    for (let i = 0; i < upto; i++) {
+      const q = P(path[i].rho, path[i].theta);
+      i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]);
+    }
+    ctx.strokeStyle = C.magenta;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    const ql = P(path[upto - 1].rho, path[upto - 1].theta);
+    DM.dot(ctx, ql[0], ql[1], 4.5, C.magenta);
+    DM.text(ctx, "trial " + path[upto - 1].t, ql[0] + 8, ql[1] - 8,
+      { size: 10.5, color: C.magenta, mono: true });
+    // plan anchor
+    const q0 = P(path[0].rho, path[0].theta);
+    DM.dot(ctx, q0[0], q0[1], 3.5, C.green);
+    DM.text(ctx, "plan", q0[0] + 7, q0[1] + 12, { size: 10.5, color: C.green });
+    // ellipses as inset panels (right side)
+    const iw = Math.min(215, st.w * 0.30);
+    const boxes = [
+      { x: st.w - iw - 10, y: 8, w: iw, h: st.h * 0.44 },
+      { x: st.w - iw - 10, y: st.h * 0.48, w: iw, h: st.h * 0.44 },
+    ];
+    drawEllipseInset(ctx, boxes[0], ELL.visible, "visible ellipse {Jaw, LipP, LipH}", upto - 1);
+    drawEllipseInset(ctx, boxes[1], ELL.tongue, "tongue ellipse {Body, Dorsum, Tip}", upto - 1);
+  }
+
+  // Axonometric projection basis: each ellipse lives in a 3-parameter
+  // subspace, so all three coordinates are mapped to the screen. The
+  // first coordinate drives the horizontal axis, the second and third
+  // add oblique vertical components — the drawn curve is the true
+  // 3-D ellipse seen from a fixed viewpoint.
+  const AXO_BASIS = [
+    [1.0, 0.0],      // coord 0 -> horizontal
+    [0.42, -0.86],   // coord 1 -> up-right
+    [-0.30, -0.62],  // coord 2 -> up-left
+  ];
+
+  function axoProject(p) {
+    let x = 0, y = 0;
+    for (let k = 0; k < 3; k++) {
+      x += p[k] * AXO_BASIS[k][0];
+      y += p[k] * AXO_BASIS[k][1];
+    }
+    return [x, y];
+  }
+
+  function drawEllipseInset(ctx, box, ell, label, xi) {
+    // coordinate selector into the 7-parameter frames for this group
+    const sel = ell === ELL.visible
+      ? p => [p[0], p[5], p[4]]     // Jaw, LipH, LipP
+      : p => [p[1], p[3], p[2]];    // Body, Tip, Dorsum
+    // project all three coordinates, then fit the projected bounds
+    const proj = ell.pts.map(axoProject);
+    let xmin = 1e9, xmax = -1e9, ymin = 1e9, ymax = -1e9;
+    proj.forEach(q => {
+      xmin = Math.min(xmin, q[0]); xmax = Math.max(xmax, q[0]);
+      ymin = Math.min(ymin, q[1]); ymax = Math.max(ymax, q[1]);
+    });
+    const pad = 0.3;
+    xmin -= pad; xmax += pad; ymin -= pad; ymax += pad;
+    const mx = (x) => box.x + 6 + (x - xmin) / (xmax - xmin) * (box.w - 24);
+    const my = (y) => box.y + box.h - 18 - (y - ymin) / (ymax - ymin) * (box.h - 32);
+    ctx.save();
+    ctx.strokeStyle = C.grid2;
+    ctx.strokeRect(box.x, box.y, box.w, box.h);
+    DM.text(ctx, label, box.x + 4, box.y + 13, { size: 11, color: C.muted });
+    ctx.beginPath();
+    proj.forEach((q, i) => i ? ctx.lineTo(mx(q[0]), my(q[1])) : ctx.moveTo(mx(q[0]), my(q[1])));
+    ctx.strokeStyle = C.grid2;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    // vowel markers (3-parameter projections of the cycle frames)
+    CYCLE.vowels.forEach(v => {
+      const q = axoProject(sel(v.P));
+      DM.dot(ctx, mx(q[0]), my(q[1]), 2.2, C.faint);
+    });
+    const path = current === "A" ? pathA : pathBAnim();
+    // current produced point: select the 3 coordinates of this group
+    const xv = path[Math.max(0, Math.min(NT - 1, xi))].x;
+    const qv = axoProject(sel(xv));
+    DM.dot(ctx, mx(qv[0]), my(qv[1]), 4, C.magenta);
+    ctx.restore();
+  }
+
+  // ---------------- small per-trial charts ----------------
+  function trialChart(canvas, key, yr, color, label, dashedAt) {
+    const st = DM.fitCanvas(canvas);
+    const ctx = st.ctx;
+    DM.clear(ctx, st.w, st.h);
+    const box = { x: 44, y: 14, w: st.w - 56, h: st.h - 36 };
+    const mx = (x) => box.x + (x - 1) / NT * box.w;
+    const my = (y) => box.y + (1 - (y - yr[0]) / (yr[1] - yr[0])) * box.h;
+    DM.axes(ctx, box, [1, NT], yr, {
+      xTicks: 6, yTicks: 4, fontSize: 10, xLabel: "trial",
+      yFmt: (v) => v.toFixed(2),
+    });
+    DM.band(ctx, mx, my, 30.5, 60, yr[0], yr[1], C.grid2, 0.45);
+    DM.band(ctx, mx, my, 150.5, 180, yr[0], yr[1], C.grid2, 0.45);
+    if (dashedAt !== null && dashedAt !== undefined) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = C.faint;
+      ctx.beginPath(); ctx.moveTo(box.x, my(dashedAt));
+      ctx.lineTo(box.x + box.w, my(dashedAt)); ctx.stroke();
+      ctx.restore();
+    }
+    const upto = Math.max(2, Math.round(curFrac * NT));
+    const path = current === "A" ? pathA : pathBAnim();
+    const pts = [];
+    for (let i = 0; i < upto; i++) pts.push([i + 1, path[i][key]]);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(box.x - 1, box.y - 1, box.w + 2, box.h + 2);
+    ctx.clip();
+    DM.line(ctx, pts, mx, my, { color, width: 2 });
+    ctx.restore();
+    if (pts.length) {
+      DM.dot(ctx, mx(pts[pts.length - 1][0]), my(pts[pts.length - 1][1]), 3, color);
+    }
+    DM.text(ctx, label, box.x + 6, box.y + 12, { size: 10.5, color: C.muted });
+    // final value annotation
+    if (upto >= PH[2] - 4) {
+      const vals = path.slice(PH[2] - 10, PH[2]).map(p => p[key]);
+      const m = vals.reduce((a, b) => a + b, 0) / vals.length;
+      DM.text(ctx, m.toFixed(3), mx(PH[2]) - 5, my(m) - 8,
+        { size: 11, align: "right", color, mono: true, weight: "600" });
+    }
+  }
+
+  // ---------------- gauges ----------------
+  const gaugebox = document.getElementById("gaugebox");
+  const gauge = DM.gauges(gaugebox, M.meta.paramsShort, {});
+
+  // ---------------- summary table ----------------
+  const summarytable = document.getElementById("summarytable");
+  function buildSummary() {
+    const tb = STATS.table;
+    const rows = [
+      ["distance to manifold", tb.baseline.dist.toFixed(3), tb.endHold.dist.toFixed(3),
+        tb.washout.dist.toFixed(3), "0.355 \u00b7 0.392 \u00b7 0.376"],
+      ["\u03c1 of projection", tb.baseline.rho.toFixed(2), tb.endHold.rho.toFixed(2),
+        tb.washout.rho.toFixed(2), "0.78 \u00b7 0.79 \u00b7 0.78"],
+      ["\u03b8 of projection (rad)", tb.baseline.theta.toFixed(2), tb.endHold.theta.toFixed(2),
+        tb.washout.theta.toFixed(2), "4.29 \u00b7 4.35 \u00b7 4.29"],
+      ["\u2016\u0394\u2016 (Maeda units)", "0", tb.endHold.deltaNorm.toFixed(3),
+        tb.washout.deltaNorm.toFixed(3), "0 \u00b7 0.183 \u00b7 0.18"],
+    ];
+    let html = "<table class='data'><thead><tr><th></th><th>baseline</th>" +
+      "<th>end of hold</th><th>wash-out</th><th>article</th></tr></thead><tbody>";
+    rows.forEach(r => {
+      html += "<tr><td>" + r[0] + "</td><td>" + r[1] + "</td><td><b>" + r[2] +
+        "</b></td><td>" + r[3] + "</td><td style='color:var(--faint)'>" + r[4] + "</td></tr>";
+    });
+    html += "</tbody></table><div class='caption' style='margin-top:6px'>" +
+      "Tangential share of the in-disk correction: <b style='color:" + C.magenta + "'>" +
+      (STATS.tangShareHold * 100).toFixed(0) + "%</b> \u00b7 \u0394\u03b8 = <b style='color:" +
+      C.magenta + "'>" + (STATS.dTheta >= 0 ? "+" : "") + STATS.dTheta.toFixed(3) +
+      " rad</b> toward /a/ \u00b7 plan offset " + STATS.plan.dist.toFixed(2) +
+      " (the consonantal gesture).</div>" +
+      "<div class='caption' style='margin-top:6px'><b>Lexical blindness (article limit \u00a74):</b> " +
+      "the coordination function has no lexical dimension \u2014 two homophones of /\u025b/ in the same " +
+      "consonantal context occupy strictly the same point of this manifold, so a controller grounded in " +
+      "this substrate can only collapse them onto the identical-token condition. The graded homophone " +
+      "regime of the reference study (reduced-but-nonzero differential, 4\u201324 mels; Elie et al. 2026, " +
+      "fig. 8) requires a variable encoding lexical similarity, which neither the manifold nor the " +
+      "per-word channel of the loop provides (the article's simulation E5: 66.4 \u00b1 0.0 mels for three " +
+      "homophone identifiers \u2014 an implementation artifact, not a model property).</div>";
+    summarytable.innerHTML = html;
+  }
+
+  // ---------------- B (mirrored) path ----------------
+  // Simulation B, word /gɛd/ (down-shift): the article states the signs
+  // reverse and the path moves toward /i//u/. The B per-trial projections
+  // are reconstructed from A's in-plane shape with the sign-reversed
+  // correction measured on gɛd (data_experiment), scaled per trial by
+  // A's normalized correction envelope.
+  let pathBcache = null;
+  function pathBAnim() {
+    if (pathBcache) return pathBcache;
+    const dHoldB = E.simB.words["g\u025bd"].deltaHold;   // mean last-10 hold
+    const dHoldA = STATS.perParamDeltaHold;
+    pathBcache = pathA.map(function (p) {
+      const s = p.deltaNorm / (STATS.table.endHold.deltaNorm || 1);
+      const x = p.x.map((v, j) => v + s * (dHoldB[j] - dHoldA[j]));
+      const pr = project(x);
+      return { t: p.t, rho: pr[0], theta: pr[1], dist: pr[2],
+        deltaNorm: p.deltaNorm, x: x.map(v => Math.round(v * 1000) / 1000),
+        deltaPct: p.deltaPct.map(v => -v) };
+    });
+    return pathBcache;
+  }
+  function project(x) {
+    const Gv = M.meta.G, Hv = M.meta.H, Ov = M.meta.omega;
+    // LS solve (2 unknowns) via normal equations on the 7-dim system
+    let a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < 7; i++) {
+      const r = x[i] - Ov[i];
+      a11 += Gv[i] * Gv[i]; a12 += Gv[i] * Hv[i]; a22 += Hv[i] * Hv[i];
+      b1 += Gv[i] * r; b2 += Hv[i] * r;
+    }
+    const det = a11 * a22 - a12 * a12;
+    const u = det ? (a22 * b1 - a12 * b2) / det : 0;
+    const v = det ? (a11 * b2 - a12 * b1) / det : 0;
+    const n = Math.hypot(u, v);
+    const rho = Math.min(n, 1);
+    const uc = n > 1 ? u / n : u, vc = n > 1 ? v / n : v;
+    let d2 = 0;
+    for (let i = 0; i < 7; i++) {
+      const dd = x[i] - (Ov[i] + uc * Gv[i] + vc * Hv[i]);
+      d2 += dd * dd;
+    }
+    const theta = Math.atan2(v, u);
+    return [rho, (theta < 0 ? theta + 2 * Math.PI : theta), Math.sqrt(d2)];
+  }
+
+  // ---------------- controls ----------------
+  const caption = document.getElementById("caption");
+  const thetaTag = document.getElementById("thetaTag");
+  function renderCaption() {
+    const maxPct = Math.max.apply(null, STATS.perParamPctHold.map(Math.abs));
+    if (current === "A") {
+      thetaTag.textContent = "tangential rotation toward /a/";
+      caption.innerHTML =
+        "<span class='lg'><span class='dot' style='background:" + C.magenta + "'></span>feedback path, projected trial by trial on the manifold</span>" +
+        "<span class='lg'><span class='dot' style='background:" + C.green + "'></span>/b\u025bd/ plan (off-disk by " + STATS.plan.dist.toFixed(2) + ": the consonantal gesture)</span>" +
+        "Simulation A (+125 mels on F1). The path is a small tangential rotation along the cycle " +
+        "(<b>" + (STATS.dTheta >= 0 ? "+" : "") + STATS.dTheta.toFixed(2) + " rad toward /a/</b>, the direction that lowers F1), \u03c1 frozen at " +
+        "<b>" + STATS.table.endHold.rho.toFixed(2) + "</b>, no parameter exceeding <b>" +
+        maxPct.toFixed(1) + "%</b> of its vowel-cycle amplitude: the ellipses are traversed, not abandoned.";
+    } else {
+      thetaTag.textContent = "symmetric rotation toward /i/ and /u/";
+      caption.innerHTML =
+        "<span class='lg'><span class='dot' style='background:" + C.magenta + "'></span>/g\u025bd/ path (\u2212125 mels), signs reversed</span>" +
+        "Simulation B confirms the symmetry: for the down-shifted word the per-parameter signs reverse " +
+        "(Jaw " + STATS.perParamPctHoldB[0].toFixed(1) + "% of \u03a8\u2081) and the production moves " +
+        "<b>toward /i/ and /u/</b> along the cycle. B-path per-trial points are reconstructed from the " +
+        "end-of-hold correction of /g\u025bd/ applied along A's normalized envelope.";
+    }
+  }
+
+  const player = new DM.Player({ duration: DUR, loop: false });
+  DM.attachControls(document.getElementById("controls"), player, {});
+
+  const lvlbtns = document.getElementById("lvlbtns");
+  const btns = {};
+  [["A", "Simulation A \u2014 /b\u025bd/, +125 mels"],
+   ["B", "Simulation B \u2014 /g\u025bd/, \u2212125 mels (symmetry)"]].forEach(function (sd) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chipbtn";
+    b.textContent = sd[1];
+    b.setAttribute("aria-pressed", sd[0] === "A" ? "true" : "false");
+    b.addEventListener("click", function () {
+      current = sd[0];
+      Object.keys(btns).forEach(k => btns[k].setAttribute("aria-pressed", k === current ? "true" : "false"));
+      document.getElementById("simName").textContent = current;
+      renderCaption();
+      buildSummary();
+      player.seekFrac(0);
+      if (!player.playing) player.render(player.t / player.duration, player.t);
+    });
+    lvlbtns.appendChild(b);
+    btns[sd[0]] = b;
+  });
+  const audNote = document.createElement("span");
+  audNote.className = "note";
+  audNote.textContent = "The per-trial path (magenta) is the projection of every produced 7-parameter vector.";
+  lvlbtns.appendChild(audNote);
+
+  let curFrac = 0;
+  function render(frac, t) {
+    curFrac = frac;
+    const upto = Math.max(1, Math.round(frac * NT));
+    drawDisk(frac);
+    trialChart(document.getElementById("dist"), "dist", [0.28, 0.42], C.cyan,
+      "distance to manifold (Maeda units)", STATS.plan.dist);
+    trialChart(document.getElementById("rho"), "rho", [0.74, 0.82], C.blue,
+      "\u03c1 (cardinal periphery = 1)", 1);
+    trialChart(document.getElementById("theta"), "theta", [4.22, 4.45], C.orange,
+      "\u03b8 (rad) \u2014 /E/ at 4\u03c0/3 \u2248 4.19", 4 * Math.PI / 3);
+    const path = current === "A" ? pathA : pathBAnim();
+    gauge.update(path[upto - 1].deltaPct, { vmax: 9, digits: 1, color: C.magenta, unit: " %" });
+  }
+  player.render = render;
+
+  window.addEventListener("resize", function () {
+    player.render(player.t / player.duration, player.t);
+  });
+
+  buildSummary();
+  renderCaption();
+  player.render(0, 0);
+  if (!DM.reducedMotion) player.play();
+  // exposed for deep-linking and automated tests
+  window.__DEMO__ = { player: player };
+})();
+</script>
+</body>
+</html>

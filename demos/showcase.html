@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Showcase — A Closed-Loop Speaker on timit-to-maeda</title>
+<link rel="stylesheet" href="assets/shared.css">
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  #stagewrap { position: relative; flex: 1; min-height: 0; }
+  #bigplay {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--blue);
+    color: #06121f;
+    border: none;
+    border-radius: 999px;
+    padding: 13px 30px;
+    font-size: 17px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    z-index: 5;
+  }
+  #bigplay:hover { filter: brightness(1.1); }
+  #bigplay:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+  #bigplay.hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="topbar"></div>
+<main>
+  <div class="row grow">
+    <section class="panel col grow" style="flex: 1.25">
+      <h2>Vocal tract — sagittal section (VLAM) <span class="tag" id="stageTag">/bɛd/</span></h2>
+      <div id="stagewrap">
+        <canvas id="stage" class="plot"></canvas>
+        <button id="bigplay" type="button">&#9654; Play the experiment</button>
+      </div>
+    </section>
+    <div style="display: flex; flex-direction: column; gap: 12px; flex: 1;">
+      <section class="panel col" style="flex: 1.2">
+        <h2 id="sideATitle">Acoustics</h2>
+        <canvas id="sideA" class="plot"></canvas>
+      </section>
+      <section class="panel col" style="flex: 1">
+        <h2>Maeda parameters <span class="tag" id="gaugeTag">articulatory frame</span></h2>
+        <div id="gaugebox" class="gaugebox"></div>
+      </section>
+    </div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div id="controls"></div>
+  <div class="caption" id="caption"></div>
+</main>
+<footer id="pagefooter"></footer>
+
+<script src="assets/data_experiment.js"></script>
+<script src="assets/data_manifold.js"></script>
+<script src="assets/data_tract.js"></script>
+<script src="assets/shared.js"></script>
+<script>
+"use strict";
+(function () {
+  const E = window.DATA.experiment;
+  const T = window.DATA.tract;
+  const M = window.DATA.manifold;
+  const C = DM.COLORS;
+
+  DM.header("showcase.html",
+    "showcase \u00b7 45 s \u00b7 4 acts \u00b7 data at \u03ba* = 25,154");
+  DM.footer();
+
+  // ---------------- data shorthands ----------------
+  const bedFrames = T.bedBaseline.frames;        // baseline word trajectory
+  const holdFrames = T.bedHold.frames;           // end-of-hold trajectory
+  const trials = E.simA.trials;
+  const NT = trials.t.length;                    // 180
+  const pathA = M.pathA;
+  const aStarMel = E.simA.aStarMelF1;
+  const STATS = E.simA.stats;
+  const CYCLE = M.cycle;
+  const ELL = M.ellipses;
+
+  // ---------------- playback design ----------------
+  const DUR = 45;
+  const ACTS = [
+    { name: "The tract", t0: 0 },
+    { name: "The shift", t0: 11 },
+    { name: "The adaptation", t0: 22 },
+    { name: "Berthommier's reading", t0: 34 },
+  ];
+  const WORD_PERIOD = 1.7;   // seconds per word repetition (acts 1-3)
+  const RAMP_TIME = 8;       // seconds for the shift to reach +125 mels (act 2)
+
+  // ---------------- stage canvas: tract + manifold ----------------
+  const stage = document.getElementById("stage");
+  const stageTag = document.getElementById("stageTag");
+
+  function tractTransform(w, h) {
+    // data space: x in [-1.6, 8.6], y in [-7.6, 2.6] (plot_vocal_tract view)
+    const xr = [-1.6, 8.6], yr = [-7.6, 2.6];
+    const s = Math.min(w / (xr[1] - xr[0]), h / (yr[1] - yr[0]));
+    const ox = (w - (xr[1] - xr[0]) * s) / 2 - xr[0] * s;
+    const oy = (h - (yr[1] - yr[0]) * s) / 2 + yr[1] * s;
+    return { X: (x) => ox + x * s, Y: (y) => oy - y * s, s };
+  }
+
+  function drawTract(ctx, w, h, frame, alpha) {
+    const { X, Y } = tractTransform(w, h);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // tissue = closed polygon between outer wall and inner surface
+    ctx.beginPath();
+    frame.outer.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])));
+    for (let i = frame.inner.length - 1; i >= 0; i--) {
+      const p = frame.inner[i];
+      ctx.lineTo(X(p[0]), Y(p[1]));
+    }
+    ctx.closePath();
+    ctx.fillStyle = "#1d2736";
+    ctx.fill();
+    // contours
+    const stroke = (pts, width, color) => {
+      ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])));
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    };
+    stroke(frame.outer, 2.2, "#44546e");
+    stroke(frame.inner, 2.6, C.cyan);
+    // small anatomical labels
+    DM.text(ctx, "palate", X(3.4), Y(1.7), { size: 11, color: C.faint });
+    DM.text(ctx, "tongue", X(3.1), Y(-3.6), { size: 11, color: C.faint });
+    DM.text(ctx, "lips", X(7.9), Y(-0.6), { size: 11, color: C.faint });
+    DM.text(ctx, "vocal folds", X(0.2), Y(-6.3), { size: 11, color: C.faint });
+    DM.text(ctx, " nasal cavity \u2192", X(4.6), Y(2.3), { size: 11, color: C.faint });
+    // formants of the frame
+    const f = frame.formantsHz;
+    DM.text(ctx, "F1 " + f[0].toFixed(0) + " Hz", X(-1.2), Y(-6.0), { size: 12, color: C.blue, mono: true });
+    DM.text(ctx, "F2 " + f[1].toFixed(0) + " Hz", X(-1.2), Y(-6.6), { size: 12, color: C.cyan, mono: true });
+    DM.text(ctx, "F3 " + f[2].toFixed(0) + " Hz", X(-1.2), Y(-7.2), { size: 12, color: C.violet, mono: true });
+    ctx.restore();
+  }
+
+  // polar (rho, theta) disk with the vowel cycle
+  function diskTransform(cx, cy, R) {
+    return {
+      P: (rho, theta) => [cx + rho * R * Math.cos(theta), cy - rho * R * Math.sin(theta)],
+      cx, cy, R,
+    };
+  }
+
+  function drawDisk(ctx, cx, cy, R, trialIdx, alpha) {
+    const D = diskTransform(cx, cy, R);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // unit circle (vowel cycle) + spokes
+    ctx.strokeStyle = C.grid2;
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 6; k++) {
+      const th = k * Math.PI / 3;
+      const q = D.P(1, th);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(q[0], q[1]); ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.strokeStyle = C.muted;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // disk tint
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(20,27,38,0.6)";
+    ctx.fill();
+    // vowel labels on the cycle
+    CYCLE.vowels.forEach(v => {
+      const q = D.P(1.09, v.theta);
+      let col = C.muted;
+      if (v.v === "a") col = C.orange;
+      else if (v.v === "i" || v.v === "u") col = C.blue;
+      else if (v.v === "E") col = C.green;
+      DM.text(ctx, "/" + v.v + "/", q[0], q[1], { size: 14, align: "center", color: col, weight: "600" });
+    });
+    // hyoid axis tick (Omega: neutral)
+    DM.text(ctx, "\u03a9", cx - 12, cy + 14, { size: 12, color: C.faint });
+    // feedback path up to trialIdx
+    const n = Math.max(2, Math.round(trialIdx));
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const p = pathA[i];
+      const q = D.P(p.rho, p.theta);
+      if (i === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+    }
+    ctx.strokeStyle = C.magenta;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    const last = pathA[n - 1];
+    const ql = D.P(last.rho, last.theta);
+    DM.dot(ctx, ql[0], ql[1], 4.5, C.magenta);
+    // baseline anchor of the plan
+    const q0 = D.P(pathA[0].rho, pathA[0].theta);
+    DM.dot(ctx, q0[0], q0[1], 3.5, C.panel2, 2);
+    ctx.restore();
+    return ql;
+  }
+
+  function drawZoomInset(ctx, box, trialIdx, title) {
+    // 8x magnifier around the path region (theta ~ 4.3 rad)
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    const R = Math.min(box.w, box.h) / 2 - 6;
+    const ZOOM = 8;
+    const base = { rho: pathA[0].rho, theta: pathA[0].theta };
+    const P = (rho, theta) => {
+      const dr = (rho - base.rho) * R * ZOOM;
+      const dth = (theta - base.theta) * R * ZOOM * base.rho;
+      return [cx + dth, cy - dr];
+    };
+    ctx.save();
+    ctx.strokeStyle = C.grid2;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    DM.text(ctx, title, cx, box.y + 13, { size: 11, align: "center", color: C.muted });
+    // tangential direction guide (towards /a/ = increasing theta here)
+    ctx.save();
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = C.orange;
+    ctx.beginPath();
+    ctx.moveTo(P(base.rho, base.theta - 0.09)[0], P(base.rho, base.theta - 0.09)[1]);
+    ctx.lineTo(P(base.rho, base.theta + 0.09)[0], P(base.rho, base.theta + 0.09)[1]);
+    ctx.stroke();
+    ctx.restore();
+    DM.text(ctx, "\u2192 /a/ (lowers F1)", cx, box.y + box.h - 8,
+      { size: 11, align: "center", color: C.orange });
+    // path arc
+    const n = Math.max(2, Math.round(trialIdx));
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const q = P(pathA[i].rho, pathA[i].theta);
+      if (i === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+    }
+    ctx.strokeStyle = C.magenta;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    const ql = P(pathA[n - 1].rho, pathA[n - 1].theta);
+    DM.dot(ctx, ql[0], ql[1], 4, C.magenta);
+    ctx.restore();
+  }
+
+  // ellipse panels (3-parameter subspaces cut by the manifold), drawn
+  // with an axonometric projection integrating all three coordinates.
+  const AXO_BASIS = [
+    [1.0, 0.0],      // coord 0 -> horizontal
+    [0.42, -0.86],   // coord 1 -> up-right
+    [-0.30, -0.62],  // coord 2 -> up-left
+  ];
+  function axoProject(p) {
+    let x = 0, y = 0;
+    for (let k = 0; k < 3; k++) {
+      x += p[k] * AXO_BASIS[k][0];
+      y += p[k] * AXO_BASIS[k][1];
+    }
+    return [x, y];
+  }
+  function drawEllipsePanel(ctx, box, ell, sel, label, trialIdx) {
+    const proj = ell.pts.map(axoProject);
+    let xmin = 1e9, xmax = -1e9, ymin = 1e9, ymax = -1e9;
+    proj.forEach(q => {
+      xmin = Math.min(xmin, q[0]); xmax = Math.max(xmax, q[0]);
+      ymin = Math.min(ymin, q[1]); ymax = Math.max(ymax, q[1]);
+    });
+    const pad = 0.3;
+    xmin -= pad; xmax += pad; ymin -= pad; ymax += pad;
+    const mx = (x) => box.x + 6 + (x - xmin) / (xmax - xmin) * (box.w - 26);
+    const my = (y) => box.y + box.h - 20 - (y - ymin) / (ymax - ymin) * (box.h - 34);
+    ctx.save();
+    DM.text(ctx, label, box.x + 4, box.y + 12, { size: 11, color: C.muted });
+    ctx.beginPath();
+    proj.forEach((q, i) => i ? ctx.lineTo(mx(q[0]), my(q[1])) : ctx.moveTo(mx(q[0]), my(q[1])));
+    ctx.strokeStyle = C.grid2;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    CYCLE.vowels.forEach(v => {
+      const q = axoProject(sel(v.P));
+      DM.dot(ctx, mx(q[0]), my(q[1]), 2.2, C.faint);
+    });
+    const xi = trialIdx === undefined ? 0 : Math.max(0, Math.min(NT - 1, Math.round(trialIdx)));
+    const xv = pathA[xi].x;
+    const qv = axoProject(sel(xv));
+    DM.dot(ctx, mx(qv[0]), my(qv[1]), 4, C.magenta);
+    ctx.restore();
+  }
+
+  // ---------------- side canvas A ----------------
+  const sideA = document.getElementById("sideA");
+  const sideATitle = document.getElementById("sideATitle");
+
+  function drawFormantBars(ctx, box, fHz, title) {
+    const maxHz = 3300;
+    const bw = Math.min(58, box.w / 5);
+    const gap = (box.w - 3 * bw) / 4;
+    const y0 = box.y + box.h - 22, hgt = box.h - 42;
+    for (let i = 0; i < 3; i++) {
+      const x = box.x + gap + i * (bw + gap);
+      const frac = Math.max(0, Math.min(1, fHz[i] / maxHz));
+      ctx.fillStyle = [C.blue, C.cyan, C.violet][i];
+      ctx.fillRect(x, y0 - frac * hgt, bw, frac * hgt);
+      DM.text(ctx, "F" + (i + 1), x + bw / 2, box.y + box.h - 6, { size: 11, align: "center", color: C.muted });
+      DM.text(ctx, fHz[i].toFixed(0), x + bw / 2, y0 - frac * hgt - 5, { size: 11, align: "center", color: C.text, mono: true });
+    }
+    DM.text(ctx, title || "formants (Hz)", box.x + 4, box.y + 12, { size: 11, color: C.muted });
+    // gridlines
+    [1000, 2000, 3000].forEach(hzv => {
+      const y = y0 - (hzv / maxHz) * hgt;
+      ctx.strokeStyle = C.grid;
+      ctx.beginPath(); ctx.moveTo(box.x, y); ctx.lineTo(box.x + box.w, y); ctx.stroke();
+      DM.text(ctx, hzv + "", box.x + box.w - 2, y - 3, { size: 9.5, align: "right", color: C.faint });
+    });
+  }
+
+  function drawF1Shift(ctx, box, heardBias) {
+    const maxMel = 620;
+    const bw = Math.min(90, box.w / 4);
+    const gap = (box.w - 2 * bw) / 3;
+    const y0 = box.y + box.h - 24, hgt = box.h - 52;
+    const bars = [
+      { v: aStarMel, col: C.blue, lab: "produced", sub: "(real acoustics)" },
+      { v: aStarMel + heardBias, col: C.orange, lab: "heard", sub: "(shifted feedback)" },
+    ];
+    bars.forEach((b, i) => {
+      const x = box.x + gap + i * (bw + gap);
+      const frac = Math.max(0.01, Math.min(1, b.v / maxMel));
+      ctx.fillStyle = b.col;
+      ctx.globalAlpha = 0.9;
+      ctx.fillRect(x, y0 - frac * hgt, bw, frac * hgt);
+      ctx.globalAlpha = 1;
+      DM.text(ctx, b.v.toFixed(0) + " mels", x + bw / 2, y0 - frac * hgt - 5,
+        { size: 11.5, align: "center", color: b.col, mono: true, weight: "600" });
+      DM.text(ctx, b.lab, x + bw / 2, box.y + box.h - 8, { size: 11.5, align: "center", color: C.text });
+      DM.text(ctx, b.sub, x + bw / 2, box.y + box.h + 12, { size: 10, align: "center", color: C.faint });
+    });
+    // baseline gridline
+    const yBase = y0 - (aStarMel / maxMel) * hgt;
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = C.faint;
+    ctx.beginPath(); ctx.moveTo(box.x, yBase); ctx.lineTo(box.x + box.w, yBase); ctx.stroke();
+    ctx.restore();
+    DM.text(ctx, "baseline F1", box.x + box.w - 4, yBase - 5, { size: 10, align: "right", color: C.faint });
+    DM.text(ctx, "F1 (mels)", box.x + 4, box.y + 12, { size: 11, color: C.muted });
+  }
+
+  function drawDF1Trace(ctx, box, upToTrial) {
+    const boxIn = { x: box.x + 8, y: box.y + 16, w: box.w - 14, h: box.h - 40 };
+    const xr = [1, NT], yr = [-70, 140];
+    const mx = (x) => boxIn.x + (x - xr[0]) / (xr[1] - xr[0]) * boxIn.w;
+    const my = (y) => boxIn.y + (1 - (y - yr[0]) / (yr[1] - yr[0])) * boxIn.h;
+    DM.axes(ctx, boxIn, xr, yr, { xTicks: 6, yTicks: 4, xLabel: "trial", fontSize: 10 });
+    // ramp / washout bands
+    DM.band(ctx, mx, my, 30.5, 60, yr[0], yr[1], C.grid2, 0.5);
+    DM.band(ctx, mx, my, 150.5, 180, yr[0], yr[1], C.grid2, 0.5);
+    // heard curve (faint) and produced curve traced up to upToTrial
+    const n = Math.max(2, Math.round(upToTrial));
+    const heard = trials.heard.slice(0, n).map((v, i) => [i + 1, v]);
+    const prod = trials.prod.slice(0, n).map((v, i) => [i + 1, v]);
+    DM.line(ctx, heard, mx, my, { color: C.orange, width: 1, alpha: 0.35 });
+    DM.line(ctx, prod, mx, my, { color: C.blue, width: 2 });
+    // annotations
+    DM.text(ctx, "heard feedback (shifted)", mx(60), my(115), { size: 10.5, color: C.orange });
+    DM.text(ctx, "produced \u0394F1", mx(2) + 2, my(-45), { size: 10.5, color: C.blue });
+    DM.text(ctx, "\u0394F1 (mels)", box.x + 6, box.y + 12, { size: 11, color: C.muted });
+    if (n >= NT - 2) {
+      const yEnd = my(STATS.dF1Hold);
+      DM.text(ctx, STATS.dF1Hold.toFixed(1) + " mels \u00b7 " + STATS.compPct.toFixed(1) + "%",
+        mx(NT - 1) - 4, yEnd - 10, { size: 11, align: "right", color: C.blue, mono: true, weight: "600" });
+    }
+  }
+
+  // ---------------- gauges ----------------
+  const gaugebox = document.getElementById("gaugebox");
+  const gaugeTag = document.getElementById("gaugeTag");
+  const paramsBox = document.createElement("div");
+  const pctBox = document.createElement("div");
+  pctBox.style.display = "none";
+  gaugebox.appendChild(paramsBox);
+  gaugebox.appendChild(pctBox);
+  const gaugeParams = DM.gauges(paramsBox, M.meta.paramsShort, {});
+  const gaugePct = DM.gauges(pctBox, M.meta.paramsShort, {});
+  gaugePct.update(M.meta.psi1.map(() => 0), { vmax: 9, color: C.magenta, digits: 1, unit: " %" });
+  gaugeParams.update([0, 0, 0, 0, 0, 0, 0], {});
+  function showGauges(which) {
+    paramsBox.style.display = which === "params" ? "" : "none";
+    pctBox.style.display = which === "pct" ? "" : "none";
+  }
+
+  // ---------------- chips ----------------
+  const chipsBox = document.getElementById("chips");
+  const chipDefs = [
+    ["phase", "phase"], ["f1p", "F1 prod"], ["f1h", "F1 heard"], ["err", "auditory error"],
+    ["df1", "\u0394F1 produced"], ["comp", "compensation"], ["rho", "\u03c1"], ["theta", "\u03b8"],
+    ["dth", "\u0394\u03b8 vs baseline"],
+  ];
+  const chips = {};
+  chipDefs.forEach(cd => {
+    const el = document.createElement("span");
+    el.className = "chip";
+    el.innerHTML = cd[1] + " <b>\u2013</b>";
+    chipsBox.appendChild(el);
+    chips[cd[0]] = el;
+  });
+  function setChip(key, textStr) {
+    const el = chips[key];
+    const parts = el.innerHTML.split(" <b>");
+    el.innerHTML = parts[0] + " <b>" + textStr + "</b>";
+  }
+
+  // ---------------- captions ----------------
+  const caption = document.getElementById("caption");
+  const CAPTIONS = [
+    "<span class='lg'><span class='dot' style='background:" + C.cyan + "'></span>vocal tract: exact VLAM sagittal contour (58 pts)</span>" +
+    "<span class='lg'><span class='dot' style='background:" + C.blue + "'></span>produced acoustics</span>" +
+    "<span class='lg'>word /b\u025bd/, baseline plan \u00b7 7 Maeda parameters in the fixed order Jaw, Body, Dorsum, Tip, LipP, LipH, Hy</span>",
+    "<span class='lg'><span class='dot' style='background:" + C.orange + "'></span>heard feedback = produced + shift</span>" +
+    "<span class='lg'>auditory device: ramp of <b>+125 mels on F1</b> (trials 31\u201360 of the 30/30/90/30 protocol)</span>" +
+    "<span class='lg'>the real acoustics are never perturbed \u2014 only what the speaker hears</span>",
+    "<span class='lg'><span class='dot' style='background:" + C.blue + "'></span>produced \u0394F1 per trial</span>" +
+    "<span class='lg'><span class='dot' style='background:" + C.orange + "'></span>heard feedback</span>" +
+    "<span class='lg'>the damped Gauss\u2013Newton correction settles at <b>\u221233.6 mels = 26.9%</b> of the shift (human band 25\u201330%)</span>",
+    "<span class='lg'><span class='dot' style='background:" + C.magenta + "'></span>feedback path projected on Berthommier's manifold \u03c1\u00b7\u03a8\u2081\u00b7cos(\u03a8\u2082\u2212\u03b8)</span>" +
+    "<span class='lg'>tangential rotation <b>" + (M.stats.dTheta >= 0 ? "+" : "") + M.stats.dTheta.toFixed(2) + " rad toward /a/</b>, \u03c1 frozen at " + M.stats.table.endHold.rho.toFixed(2) + ", no parameter exceeds " +
+    Math.max.apply(null, M.stats.perParamPctHold.map(Math.abs)).toFixed(1) + "% of its cycle amplitude</span>",
+  ];
+
+  // ---------------- audio (word loop per act) ----------------
+  const ACT_CLIPS = [
+    "assets/audio_bed_baseline.wav",
+    "assets/audio_bed_heard.wav",
+    "assets/audio_bed_hold.wav",
+    null,                                 // act 4: silent reading
+  ];
+  let lastLoopIdx = -1;
+
+  // ---------------- player ----------------
+  const player = new DM.Player({
+    duration: DUR,
+    acts: ACTS,
+    loop: false,
+    onEnd() {
+      document.getElementById("bigplay").classList.remove("hidden");
+      document.getElementById("bigplay").innerHTML = "&#8635; Replay the experiment";
+    },
+  });
+
+  const controls = DM.attachControls(document.getElementById("controls"), player,
+    { acts: ACTS.map(a => a.name) });
+
+  // ---------------- per-frame render ----------------
+  function interp(arr, idx) {
+    const i0 = Math.max(0, Math.min(arr.length - 1, Math.floor(idx)));
+    const i1 = Math.min(arr.length - 1, i0 + 1);
+    const f = idx - i0;
+    return arr[i0] * (1 - f) + arr[i1] * f;
+  }
+  function interp7(a, idx) {
+    const i0 = Math.max(0, Math.min(a.length - 1, Math.floor(idx)));
+    const i1 = Math.min(a.length - 1, i0 + 1);
+    const f = idx - i0;
+    return a[i0].map((v, k) => v * (1 - f) + a[i1][k] * f);
+  }
+
+  function render(frac, t) {
+    const act = player.actAt(t);
+    const at = t - ACTS[act].t0;
+    const actLen = (act < 3 ? ACTS[act + 1].t0 : DUR) - ACTS[act].t0;
+    const p = Math.min(1, at / actLen);
+
+    // word-loop audio for acts 2 and 3 (act 1 clip via act entry)
+    const loopIdx = Math.floor(t / WORD_PERIOD);
+    if (player.playing && player.speed === 1 && ACT_CLIPS[act] && loopIdx !== lastLoopIdx) {
+      lastLoopIdx = loopIdx;
+      const clip = DM.audio.get("loop", ACT_CLIPS[act]);
+      clip.currentTime = 0;
+      clip.play().catch(function () {});
+    }
+    if (act === 3) lastLoopIdx = -1;
+
+    caption.innerHTML = CAPTIONS[act];
+
+    // ---------- stage ----------
+    const st = DM.fitCanvas(stage);
+    DM.clear(st.ctx, st.w, st.h);
+    let trialIdx = 0;
+    if (act <= 1) {
+      // baseline tract looping over the word trajectory (act 1: production
+      // is unchanged; only what the speaker hears shifts)
+      const wf = (t / WORD_PERIOD * bedFrames.length) % bedFrames.length;
+      const i0 = Math.floor(wf) % bedFrames.length;
+      const i1 = (i0 + 1) % bedFrames.length;
+      const fr = i0 + (wf - Math.floor(wf));
+      const frame = lerpFrame(bedFrames[i0], bedFrames[i1], fr - Math.floor(fr));
+      let heardBias = 0;
+      if (act === 1) {
+        heardBias = 125 * Math.min(1, at / RAMP_TIME);
+        stageTag.textContent = "/b\u025bd/ \u2014 heard F1 shifted by +" +
+          heardBias.toFixed(0) + " mels";
+      } else {
+        stageTag.textContent = "/b\u025bd/ \u2014 baseline production";
+      }
+      if (act === 1 && heardBias >= 125) {
+        stageTag.textContent = "/b\u025bd/ \u2014 heard F1 shifted by +125 mels";
+      }
+      drawTract(st.ctx, st.w, st.h, frame, 1);
+      trialIdx = 0;
+      // side A
+      const sa = DM.fitCanvas(sideA);
+      DM.clear(sa.ctx, sa.w, sa.h);
+      if (act === 1) {
+        sideATitle.textContent = "F1: produced vs heard (mels)";
+        drawF1Shift(sa.ctx, { x: 0, y: 0, w: sa.w, h: sa.h - 2 }, heardBias);
+      } else {
+        sideATitle.textContent = "Formants of the current frame (Hz)";
+        drawFormantBars(sa.ctx, { x: 0, y: 0, w: sa.w, h: sa.h - 2 }, frame.formantsHz);
+      }
+      // gauges: current articulatory frame
+      gaugeTag.textContent = "articulatory frame";
+      showGauges("params");
+      gaugeParams.update(frame.params, { vmax: 3, digits: 2, color: C.blue });
+      setChip("phase", act === 1 ? (heardBias < 125 ? "ramp \u00b7 +" + heardBias.toFixed(0) + " mels" : "hold onset") : "baseline \u00b7 trials 1\u201330");
+      setChip("f1p", aStarMel.toFixed(0) + " mels");
+      setChip("f1h", (aStarMel + heardBias).toFixed(0) + " mels");
+      setChip("err", "+" + heardBias.toFixed(0) + " mels");
+      setChip("df1", "0.0 mels");
+      setChip("comp", "0.0 %");
+      setChip("rho", pathA[0].rho.toFixed(2));
+      setChip("theta", pathA[0].theta.toFixed(2) + " rad");
+      setChip("dth", "+0.000 rad");
+    } else if (act === 2) {
+      // adaptation: produced x drifts from plan to end-of-hold frame
+      trialIdx = p * (NT - 1);
+      stageTag.textContent = "/b\u025bd/ \u2014 hold: the motor correction settles";
+      const frame = interpFramePath(trialIdx);
+      drawTract(st.ctx, st.w, st.h, frame, 1);
+      const sa = DM.fitCanvas(sideA);
+      DM.clear(sa.ctx, sa.w, sa.h);
+      sideATitle.textContent = "Produced \u0394F1 vs trial (mels)";
+      drawDF1Trace(sa.ctx, { x: 0, y: 0, w: sa.w, h: sa.h - 2 }, trialIdx + 1);
+      gaugeTag.textContent = "articulatory frame";
+      showGauges("params");
+      gaugeParams.update(frame.params, { vmax: 3, digits: 2, color: C.blue });
+      const prod = interp(trials.prod, trialIdx);
+      setChip("phase", "hold \u00b7 trials 61\u2013150");
+      setChip("f1p", (aStarMel + prod).toFixed(0) + " mels");
+      setChip("f1h", (aStarMel + prod + 125).toFixed(0) + " mels");
+      setChip("err", "+" + (125 + prod).toFixed(0) + " mels");
+      setChip("df1", DM.fmtSigned(prod, 1) + " mels");
+      setChip("comp", Math.max(0, -prod / 125 * 100).toFixed(1) + " %");
+      const pa = pathA[Math.round(trialIdx)];
+      setChip("rho", pa.rho.toFixed(2));
+      setChip("theta", pa.theta.toFixed(2) + " rad");
+      setChip("dth", DM.fmtSigned(pa.theta - pathA[0].theta, 3) + " rad");
+    } else {
+      // act 4: manifold reading, crossfade from the tract
+      trialIdx = Math.min(NT - 1, p * (NT - 1));
+      stageTag.textContent = "Berthommier's coordination plane (\u03c1, \u03b8)";
+      const fade = Math.min(1, at / 1.2);
+      if (fade < 1) {
+        drawTract(st.ctx, st.w, st.h, holdFrames[holdFrames.length - 1], 1 - fade);
+      }
+      // disk on the left 58%
+      const diskW = st.w * 0.56;
+      const R = Math.min(diskW, st.h) * 0.42;
+      const cx = diskW / 2, cy = st.h / 2;
+      drawDisk(st.ctx, cx, cy, R, trialIdx, fade);
+      DM.text(st.ctx, "vowel cycle (\u03c1 = 1) \u00b7 magenta: feedback path",
+        cx, st.h - 14, { size: 12, align: "center", color: C.muted });
+      // zoom inset + two ellipses on the right
+      const rx = diskW + 12;
+      const rw = st.w - rx;
+      const boxes = [
+        { x: rx, y: 6, w: rw, h: st.h * 0.42 },
+        { x: rx, y: st.h * 0.44, w: rw, h: st.h * 0.30 },
+        { x: rx, y: st.h * 0.76, w: rw, h: st.h * 0.22 },
+      ];
+      drawZoomInset(st.ctx, boxes[0], trialIdx, "path zoom \u00d78 (tangential rotation)");
+      drawEllipsePanel(st.ctx, boxes[1], ELL.visible,
+        p => [p[0], p[5], p[4]], "visible ellipse {Jaw, LipP, LipH}", trialIdx);
+      drawEllipsePanel(st.ctx, boxes[2], ELL.tongue,
+        p => [p[1], p[3], p[2]], "tongue ellipse {Body, Dorsum, Tip}", trialIdx);
+
+      const sa = DM.fitCanvas(sideA);
+      DM.clear(sa.ctx, sa.w, sa.h);
+      sideATitle.textContent = "Formants of the corrected production (Hz)";
+      const hf = holdFrames[Math.min(holdFrames.length - 1, Math.floor(p * holdFrames.length))];
+      drawFormantBars(sa.ctx, { x: 0, y: 0, w: sa.w, h: sa.h - 2 }, hf.formantsHz);
+      gaugeTag.textContent = "correction as % of \u03a8\u2081\u1d62 (cycle amplitude)";
+      showGauges("pct");
+      const di = Math.round(trialIdx);
+      gaugePct.update(pathA[di].deltaPct, { vmax: 7, digits: 1, color: C.magenta, unit: " %" });
+      const prod = trials.prod[di];
+      setChip("phase", "reading \u00b7 projection on the manifold");
+      setChip("f1p", (aStarMel + prod).toFixed(0) + " mels");
+      setChip("f1h", (aStarMel + prod + 125).toFixed(0) + " mels");
+      setChip("err", "+" + (125 + prod).toFixed(0) + " mels");
+      setChip("df1", DM.fmtSigned(prod, 1) + " mels");
+      setChip("comp", STATS.compPct.toFixed(1) + " %");
+      setChip("rho", pathA[di].rho.toFixed(2));
+      setChip("theta", pathA[di].theta.toFixed(2) + " rad");
+      setChip("dth", DM.fmtSigned(pathA[di].theta - pathA[0].theta, 3) + " rad");
+    }
+  }
+
+  function lerpFrame(a, b, f) {
+    if (f <= 0) return a;
+    const L = (pa, pb) => {
+      const q = new Array(pa.length);
+      for (let i = 0; i < pa.length; i++) q[i] = [pa[i][0] * (1 - f) + pb[i][0] * f, pa[i][1] * (1 - f) + pb[i][1] * f];
+      return q;
+    };
+    return {
+      params: a.params.map((v, i) => v * (1 - f) + b.params[i] * f),
+      formantsHz: a.formantsHz.map((v, i) => v * (1 - f) + b.formantsHz[i] * f),
+      outer: L(a.outer, b.outer),
+      inner: L(a.inner, b.inner),
+    };
+  }
+
+  function interpFramePath(trialIdx) {
+    // produced frame along the adaptation: blend the baseline word
+    // trajectory toward the end-of-hold trajectory as trials advance
+    const k = Math.min(1, trialIdx / (NT - 1));
+    const hf = holdFrames[Math.floor(k * (holdFrames.length - 1))];
+    const bf = bedFrames[Math.floor((trialIdx * 3.7) % bedFrames.length)];
+    return lerpFrame(bf, hf, k);
+  }
+
+  // ---------------- controls wiring ----------------
+  player.render = render;
+  const bigplay = document.getElementById("bigplay");
+  bigplay.addEventListener("click", function () {
+    bigplay.classList.add("hidden");
+    player.play();
+  });
+
+  // initial (paused) render; autoplay unless reduced motion
+  render(0, 0);
+  if (!DM.reducedMotion) {
+    bigplay.classList.add("hidden");
+    player.play();
+  } else {
+    bigplay.innerHTML = "&#9654; Play the experiment";
+  }
+  // exposed for deep-linking and automated tests
+  window.__DEMO__ = { player: player };
+})();
+</script>
+</body>
+</html>

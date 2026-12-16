@@ -67,13 +67,39 @@ differential-adaptation-to-Maeda/
 │   ├── summary_kappa8000.json           ← A/B/C/D with κ = 8,000
 │   └── before_after_comparison.json     ← score 158.9 → 27.8 + ranking
 ├── figures/                  ← the 7 final figures (PNG, 150 dpi)
+├── demos/                    ← offline HTML animations of the experiment
+│                               and the Berthommier reading (showcase,
+│                               simulations A–D, levels, manifold) —
+│                               open demos/index.html in a browser
 └── docs/
-    ├── Didactic_Article_closedloop.pdf   ← self-contained didactic article
-    │                                       (main documentation entry point)
-    ├── Didactic_Article_main.tex         ← LaTeX source of the article
-    ├── figures/                          ← the article's figure set
-    └── README.md                         ← how to recompile the PDF
+    ├── Didactic_Article_closedloop.pdf   ← document 1: self-contained didactic
+    │                                       article (main documentation entry point)
+    ├── Didactic_Article_main.tex         ← LaTeX source of document 1
+    ├── Berthommier_Analysis_main.pdf     ← document 2: the results read through
+    │                                       Berthommier's coordination model
+    │                                       (feedback level, vowel manifold)
+    ├── Berthommier_Analysis_main.tex     ← LaTeX source of document 2
+    ├── figures/                          ← the documents' figure set
+    └── README.md                         ← how to recompile the PDFs
 ```
+
+## Demos
+
+**Live online**: <https://fberthommier.github.io/differential-adaptation-to-Maeda/>
+(portal) — the showcase opens directly at
+<https://fberthommier.github.io/differential-adaptation-to-Maeda/showcase.html>.
+Deployed automatically to GitHub Pages on every push to `main`
+(`.github/workflows/deploy-demos.yml`); the same pages run offline:
+
+`demos/index.html` opens a suite of five standalone pages that replay the
+study piece by piece — a 45 s showcase (sagittal tract, F1 shift,
+adaptation, manifold reading, synchronized VLAM audio), simulations A–D
+with the κ calibration, the parameter-vs-polar comparison with the E4
+transfer test, and the feedback path on Berthommier's coordination disk.
+Everything is precomputed by `demos/generate_assets.py` from the real
+engine and runs offline (`file://`, no server, no CDN); data provenance
+and value-by-value comparison with the two documents are in
+`demos/README.md`.
 
 ## Reproduce
 
@@ -148,6 +174,31 @@ range recentered. Full detail in
 **Verified against timit-to-maeda @ 3bf8ecc** (`main`, v1.1.0) — the 8/8
 reference values reproduce (exit 0 of
 `scripts/04_reproducibility_verification.py`).
+
+## Citation
+
+If you use this repository, please cite the reference article it reproduces,
+the coordination model its results are read through, and the companion
+documents shipped in `docs/`:
+
+- B. Elie, J. Šimko & A. Turk, *An optimality-guided model of differential
+  adaptation to opposing perturbations*, **J. Acoust. Soc. Am.** 160(2),
+  1450–1464 (2026). DOI: [10.1121/10.0044596](https://doi.org/10.1121/10.0044596).
+- F. Berthommier, *Synthèse de syllabes avec un modèle de Maeda piloté par une
+  représentation complexe*, **JEP-TALN-RECITAL 2024** (35es Journées d'Études
+  sur la Parole), 541–548.
+  [aclanthology.org/2024.jeptalnrecital-jep.55](https://aclanthology.org/2024.jeptalnrecital-jep.55)
+- Document 1 — *A Closed-Loop Speaker on the timit-to-maeda Pipeline:
+  Auditory-Feedback Adaptation Built, Benchmarked, and Calibrated on Human
+  Data*, `docs/Didactic_Article_closedloop.pdf` (this repository).
+- Document 2 — *Reading a Closed-Loop Speaker through Berthommier's
+  Coordination Model: Where Feedback Acts and Where It Travels*,
+  `docs/Berthommier_Analysis_main.pdf` (this repository).
+
+Experimental anchors: Zeng, Niziolek & Parrell, *J. Exp. Psychol.: General*
+154(6), 1681–1698 (2025); Mitsuya, Purcell & Munhall, **JASA** 130 (2011);
+MacDonald, Purcell & Munhall, **JASA** 128 (2010); Hantzsch, Parrell &
+Niziolek, **eLife** 11 (2022).
 
 ## License
 
