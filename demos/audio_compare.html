@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coda-schwa fix — before vs after</title>
+<link rel="stylesheet" href="assets/shared.css">
+<style>
+  main { max-width: 760px; }
+  .pair {
+    background: var(--panel);
+    border: 1px solid var(--grid);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+  .pair h3 { margin: 0 0 2px; font-size: 15px; }
+  .pair .what { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
+  .lane { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+  .lane .tag {
+    flex: 0 0 64px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-align: center;
+    border-radius: 999px;
+    padding: 3px 0;
+    font-weight: 700;
+  }
+  .lane.before .tag { color: var(--orange); border: 1px solid var(--orange); }
+  .lane.after .tag { color: var(--green); border: 1px solid var(--green); }
+  .lane audio { flex: 1; height: 36px; }
+  .note {
+    border: 1px solid var(--grid-2);
+    background: var(--panel-2);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+</style>
+</head>
+<body>
+<div id="topbar"></div>
+<main>
+  <div class="note">
+    Each pair uses the <b>same articulatory trajectory</b> (bit-identical
+    <code>Pval</code>, 128&ndash;240 frames); only the word-end amplitude
+    envelope differs. <b>Before</b> = pre-fix engine: the word-end reduced
+    target is re-voiced at full amplitude and HELD &mdash; an audible
+    schwa after every consonant-final word. <b>After</b> = fixed engine
+    (v2): the word-end plateau is eliminated &mdash; the final consonant
+    is a brief soft release (peak 30% amplitude, rise&ndash;fall inside
+    the closure segment, ~80 ms), then silence; no maintained vowel
+    tail.
+  </div>
+
+  <div class="pair">
+    <h3>/b&#x025b;d/ &mdash; "bed"</h3>
+    <p class="what">Labial onset, vowel /&#x025b;/, coronal coda.</p>
+    <div class="lane before"><span class="tag">before</span>
+      <audio controls preload="none" src="assets/audio_bed_before.wav"></audio></div>
+    <div class="lane after"><span class="tag">after</span>
+      <audio controls preload="none" src="assets/audio_bed_after.wav"></audio></div>
+  </div>
+
+  <div class="pair">
+    <h3>/dad/ &mdash; "dad"</h3>
+    <p class="what">Coronal onset and coda &mdash; the closure release is
+    audible in both, only the post-coda vowel differs.</p>
+    <div class="lane before"><span class="tag">before</span>
+      <audio controls preload="none" src="assets/audio_dad_before.wav"></audio></div>
+    <div class="lane after"><span class="tag">after</span>
+      <audio controls preload="none" src="assets/audio_dad_after.wav"></audio></div>
+  </div>
+
+  <div class="pair">
+    <h3>/bad/ &mdash; "bad"</h3>
+    <p class="what">Labial onset, open vowel /a/, coronal coda.</p>
+    <div class="lane before"><span class="tag">before</span>
+      <audio controls preload="none" src="assets/audio_bad_before.wav"></audio></div>
+    <div class="lane after"><span class="tag">after</span>
+      <audio controls preload="none" src="assets/audio_bad_after.wav"></audio></div>
+  </div>
+
+  <div class="pair">
+    <h3>/dad.bad/ &mdash; "dad.bad"</h3>
+    <p class="what">Two syllables (syllable dot): the internal /d.b/
+    junction is unchanged; only the final coda differs.</p>
+    <div class="lane before"><span class="tag">before</span>
+      <audio controls preload="none" src="assets/audio_dadbad_before.wav"></audio></div>
+    <div class="lane after"><span class="tag">after</span>
+      <audio controls preload="none" src="assets/audio_dadbad_after.wav"></audio></div>
+  </div>
+
+  <div class="pair">
+    <h3>/bad dad/ &mdash; "bad dad"</h3>
+    <p class="what">Two words, both consonant-final: the schwa appeared
+    after each word before the fix.</p>
+    <div class="lane before"><span class="tag">before</span>
+      <audio controls preload="none" src="assets/audio_baddad_before.wav"></audio></div>
+    <div class="lane after"><span class="tag">after</span>
+      <audio controls preload="none" src="assets/audio_baddad_after.wav"></audio></div>
+  </div>
+
+  <div class="pair">
+    <h3>/d&#x025b;d/ &mdash; "ded"</h3>
+    <p class="what">The pair used for the level-by-level RMS check
+    (release at 0.84&ndash;1.00 s).</p>
+    <div class="lane before"><span class="tag">before</span>
+      <audio controls preload="none" src="assets/audio_ded_before.wav"></audio></div>
+    <div class="lane after"><span class="tag">after</span>
+      <audio controls preload="none" src="assets/audio_ded_after.wav"></audio></div>
+  </div>
+</main>
+<footer id="pagefooter"></footer>
+<script src="assets/shared.js"></script>
+<script>
+  DM.header("audio_compare.html", "coda-schwa fix \u00b7 before / after");
+  DM.footer();
+</script>
+</body>
+</html>
