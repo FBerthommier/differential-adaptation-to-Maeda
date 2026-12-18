@@ -20,6 +20,17 @@ python -c "import nltk; nltk.download('cmudict')"
 (By default, a `timit-to-maeda` checkout next to this repository's root is
 detected automatically; `TIMIT_TO_MAEDA_HOME` takes precedence.)
 
+## Reproducibility — pin the engine commit
+
+The archived campaign results were produced with the engine at commit
+**`12ee821`**. Upstream `main` has since merged the *without-hold*
+mode, which changes the articulatory plans (`extract_plan` shifts by
+up to 0.745 Maeda units on /bød/). A runtime guard
+(`feedback.check_engine_commit()`) is called at the top of every
+simulation script and warns when the engine is not pinned. Full
+details, measured deltas and pinning instructions:
+**[REPRODUCIBILITY.md](REPRODUCIBILITY.md)**.
+
 ## Reproduced results
 
 One single parameter changes — the effort cost κ = 8,000 → κ* = 25,154,

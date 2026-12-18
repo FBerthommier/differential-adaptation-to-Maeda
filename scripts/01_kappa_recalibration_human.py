@@ -37,6 +37,10 @@ import numpy as np
 sys.path.insert(0, str(ROOT / "engine"))
 import feedback as fb
 
+# Reproducibility guard: the archived results require the pinned
+# engine commit (see REPRODUCIBILITY.md at the repository root).
+fb.check_engine_commit()
+
 OUT = ROOT / "results_kappa25154"
 OUT.mkdir(parents=True, exist_ok=True)
 

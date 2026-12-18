@@ -27,6 +27,10 @@ sys.path.insert(0, str(ROOT / "engine"))
 import numpy as np
 import feedback as fb
 
+# Reproducibility guard: the archived results require the pinned
+# engine commit (see REPRODUCIBILITY.md at the repository root).
+fb.check_engine_commit()
+
 MAXB = 125.0
 N_BASE, N_RAMP, N_HOLD, N_WASH = 30, 30, 90, 30
 

@@ -73,6 +73,45 @@ from vlam import VlamState, evaluate_frame, SynthConfig  # noqa: E402
 
 
 # ════════════════════════════════════════════════════════════════════
+# 0. Engine pin — reproducibility of the archived campaign results
+# ════════════════════════════════════════════════════════════════════
+# The archived results (results_kappa8000/, results_kappa25154/) were
+# produced with the timit-to-maeda engine at commit 12ee821.  The
+# 2026-12-18 "without-hold" merge on upstream main (GEOMETRY_HOLDS
+# removes the silent word-end holds) shortens every synthesized word
+# (e.g. /bød/: 128 -> 112 frames) and shifts extract_plan by up to
+# 0.745 Maeda units, which would change the adaptation curves.  See
+# REPRODUCIBILITY.md at the repository root.
+ENGINE_PINNED_COMMIT = "12ee821"
+
+
+def check_engine_commit(expected: str = ENGINE_PINNED_COMMIT) -> str:
+    """Return (and print) a warning if the engine checkout is not at
+    the pinned commit. Call at the top of every campaign script."""
+    import subprocess
+    try:
+        head = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=_MAEDA_HOME, capture_output=True, text=True,
+        ).stdout.strip()
+    except Exception as exc:                       # pragma: no cover
+        msg = (f"[engine-pin] could not determine the engine commit of "
+               f"{_MAEDA_HOME} ({exc}); archived results require "
+               f"{expected} - see REPRODUCIBILITY.md")
+        print(msg)
+        return msg
+    if head == expected:
+        msg = f"[engine-pin] OK - engine at {head} (pinned)"
+    else:
+        msg = (f"[engine-pin] WARNING - engine is at {head}, the "
+               f"archived campaign results require {expected} "
+               f"(without-hold merge changes extract_plan by up to "
+               f"0.745 Maeda units - see REPRODUCIBILITY.md)")
+    print(msg, flush=True)
+    return msg
+
+
+# ════════════════════════════════════════════════════════════════════
 # 1. Plant: frame-by-frame acoustic evaluation (VLAM)
 # ════════════════════════════════════════════════════════════════════
 
